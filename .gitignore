@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/
+_refs/
+.env
+*.log
+*.db
+*.db-shm
+*.db-wal
+mitm_mcp_traffic.db
+artifacts/

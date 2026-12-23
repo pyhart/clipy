@@ -1,0 +1,136 @@
+/* Local Inter and Source Serif 4 fonts extracted from home.html for instant zero-latency rendering. */
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-0.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/inter-1.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Clipy design tokens matching home.html verbatim. */
+:root {
+  --ink: #12202f;
+  --text: #3d4957;
+  --muted: #6a7480;
+  --navy: #13294b;
+  --navy-2: #1d3a66;
+  --link: #1f56b8;
+  --line: #e3e0d8;
+  --paper: #ffffff;
+  --stone: #f6f4ef;
+  --surface: #f4f5f7;
+  --surface-hover: #eceef2;
+  --brass: #a8823c;
+  --danger: #b42318;
+  --danger-bg: #fef3f2;
+  --ok: #17663a;
+  --ok-bg: #eef6f0;
+  --serif: "Source Serif 4", Georgia, serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --wrap: 1200px;
+  --gut: 32px;
+  --radius: 6px;
+  --radius-lg: 18px;
+  --shadow: 0 1px 2px rgba(18, 32, 47, 0.06), 0 12px 32px rgba(18, 32, 47, 0.08);
+  --shadow-sm: 0 1px 2px rgba(18, 32, 47, 0.05);
+  --top-bg: rgba(250, 251, 254, 0.75);
+  --s-top-h: 72px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme="dark"] {
+  --paper: #141d29;
+  --stone: #1b2634;
+  --surface: #1d2938;
+  --surface-hover: #243244;
+  --line: #303e4e;
+  --muted: #a3adb8;
+  --ink: #e8edf3;
+  --text: #c9d2dc;
+  --navy: #2f5fae;
+  --navy-2: #3a6cc0;
+  --link: #6ea3f7;
+  --danger: #f97066;
+  --danger-bg: rgba(249, 112, 102, 0.12);
+  --ok: #6fd796;
+  --ok-bg: rgba(111, 215, 150, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);
+  --top-bg: rgba(20, 29, 41, 0.75);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--text);
+  font: 400 17px/1.65 var(--sans);
+  overflow-x: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+img, video {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--navy);
+  color: #fff;
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --wrap: 1400px;
+  }
+}
+@media (min-width: 1720px) {
+  :root {
+    --wrap: 1600px;
+  }
+}
+@media (max-width: 720px) {
+  :root {
+    --gut: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
