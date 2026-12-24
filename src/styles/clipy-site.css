@@ -444,8 +444,8 @@ a.po-test-card { display: flex; flex-direction: column; height: 100%; color: inh
 @media (max-width: 760px) { .ck-out-img em, .ck-out-meta { font-size: 11px; } }
 
 /* Home page campaign showcase: an example campaign from build to live */
-.sh-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 36px; align-items: start; }
-.sh-card { padding: 22px; border-radius: 20px; background: var(--po-card, #fff); border: 1px solid #eaf0f7; box-shadow: 0 14px 34px rgba(16, 44, 90, .08); }
+.sh-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 36px; align-items: stretch; }
+.sh-card { display: flex; flex-direction: column; padding: 22px; border-radius: 20px; background: var(--po-card, #fff); border: 1px solid #eaf0f7; box-shadow: 0 14px 34px rgba(16, 44, 90, .08); }
 .sh-tag { display: inline-block; margin-bottom: 14px; padding: 5px 11px; border-radius: 999px; background: #eef4ff; color: var(--po-blue, #0066ff); font-weight: 700; font-size: 13px; }
 .sh-h { margin: 0 0 14px; font-size: 20px; color: var(--po-ink, #0a0f1c); }
 .sh-field { display: flex; flex-direction: column; gap: 3px; padding: 11px 13px; border-radius: 12px; background: var(--po-bg, #f8fafc); margin-bottom: 10px; }
@@ -455,8 +455,8 @@ a.po-test-card { display: flex; flex-direction: column; height: 100%; color: inh
 .sh-two .sh-field { margin-bottom: 10px; }
 .sh-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
 .sh-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid #e3edf8; font-size: 13px; font-weight: 600; color: var(--po-ink, #0a0f1c); }
-.sh-launch { display: block; text-align: center; padding: 12px; border-radius: 13px; background: var(--po-blue, #0066ff); color: #fff; font-weight: 700; font-size: 15px; }
-.sh-join { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.sh-launch { margin-top: auto; display: block; text-align: center; padding: 12px; border-radius: 13px; background: var(--po-blue, #0066ff); color: #fff; font-weight: 700; font-size: 15px; }
+.sh-join { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; align-content: start; }
 .sh-join li { display: flex; align-items: center; gap: 11px; }
 .sh-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; flex: 1; }
 .sh-who b { font-size: 15px; color: var(--po-ink, #0a0f1c); }
@@ -471,7 +471,7 @@ a.po-test-card { display: flex; flex-direction: column; height: 100%; color: inh
 .sh-kpis div { padding: 11px; border-radius: 12px; background: rgba(255, 255, 255, .12); }
 .sh-kpis small { display: block; font-size: 11.5px; color: rgba(255, 255, 255, .8); margin-bottom: 3px; }
 .sh-kpis b { font-size: 17px; }
-.sh-bars { display: grid; gap: 11px; }
+.sh-bars { margin-top: auto; display: grid; gap: 11px; }
 .sh-live .vba-app { color: #fff; }
 .sh-live .vba-app img { width: 16px; height: 16px; }
 .sh-live .vba-bar { background: rgba(255, 255, 255, .22); }

@@ -132,8 +132,9 @@ const SHOW_FALLBACK = {
 
 /* A made-up campaign shown as an example, so brands can see the whole thing at a glance. Admins edit it in Settings. */
 function Showcase() {
-  const d = site.showcase && Array.isArray(site.showcase.apps) && site.showcase.apps.length ? site.showcase : SHOW_FALLBACK;
-  const apps = d.apps.filter((a) => PLATFORMS.some((p) => p.slug === a.app));
+  const d = site.showcase && typeof site.showcase === 'object' && site.showcase.title !== undefined ? site.showcase : SHOW_FALLBACK;
+  const picked = (d.apps || []).filter((a) => PLATFORMS.some((p) => p.slug === a.app));
+  const apps = picked.length ? picked : SHOW_FALLBACK.apps;
   const joiners = (d.joiners || []).length ? d.joiners : SHOW_FALLBACK.joiners;
   const steps = (d.steps || []).length ? d.steps : SHOW_FALLBACK.steps;
   const totalViews = apps.reduce((n, a) => n + a.views, 0);
