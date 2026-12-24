@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { site } from '../editable/site.js';
+import { apiRequest } from '../lib/api.js';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Check,
@@ -20,8 +22,7 @@ import {
   Upload,
   Users,
   Wallet,
-  X
-} from 'lucide-react';
+  X, LifeBuoy } from 'lucide-react';
 import { Bell } from './Bell.jsx';
 import { Logo } from './Logo.jsx';
 import { useTitle } from './PageKit.jsx';
@@ -47,6 +48,7 @@ const ADMIN = [
   { to: '/app/admin/campaigns', label: 'All campaigns', Icon: Megaphone },
   { to: '/app/admin/people', label: 'People', Icon: Users },
   { to: '/app/admin/messages', label: 'Announcements', Icon: MessageSquare },
+  { to: '/app/admin/support', label: 'Support', Icon: LifeBuoy },
   { to: '/app/admin/site', label: 'Edit site', Icon: PenLine },
   { to: '/app/admin/settings', label: 'Admin settings', Icon: SlidersHorizontal }
 ];
@@ -263,6 +265,7 @@ export function AppShell() {
         </header>
 
         <main className="app-content">
+          {site.mail && !user?.verified && user?.role !== 'admin' && <div className="app-verify" role="status"><b>Confirm your email. The link is in your inbox.</b><button type="button" className="btn btn-secondary btn-sm" onClick={() => apiRequest('/api/auth/verify/send', { method: 'POST' }).then(() => push('We sent you a new link'), (e) => push(e.message, 'error'))}>Send it again</button></div>}
           <Outlet context={{ sseTick, lastEvent }} />
         </main>
       </div>

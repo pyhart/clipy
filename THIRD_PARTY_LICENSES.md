@@ -36,6 +36,7 @@ Clipy incorporates patterns, design references, and assets inspired by or derive
 - **Express**: MIT
 - **Multer**: MIT
 - **Archiver**: MIT
+- **Nodemailer**: MIT-0
 - **Framer Motion**: MIT
 - **Lenis**: MIT
 - **Lucide React**: ISC

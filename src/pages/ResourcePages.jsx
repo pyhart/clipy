@@ -5,7 +5,10 @@ import { Reveal } from '../components/Motion.jsx';
 import { Cta, Faq, Heading, LightHero, Page, PageHero, Sec, Tabs } from '../components/PageKit.jsx';
 import { TOOL_VIEWS } from './ToolViews.jsx';
 import { COMPARISONS, HELP, MATRIX, POSTS, QUIZ, TOOLS } from '../data/site.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { site } from '../editable/site.js';
+import { apiRequest } from '../lib/api.js';
+import { useForm } from './AccountPages.jsx';
 
 /* ---------------- Blog ---------------- */
 const TAGS = ['All', ...new Set(POSTS.map((p) => p.tag))];
@@ -103,6 +106,28 @@ export function ToolPage() {
 }
 
 /* ---------------- Help ---------------- */
+function Ask() {
+  const { user } = useAuth();
+  const f = useForm((d) => apiRequest('/api/support', { method: 'POST', body: Object.fromEntries(d) }));
+  /* The page opens without this part, so a link to #ask has to scroll after it is drawn. */
+  useEffect(() => { if (window.location.hash === '#ask') document.getElementById('ask').scrollIntoView(); }, []);
+  return (
+    <div className="hp-ask" id="ask">
+      <h2>Still stuck?</h2>
+      {f.done ? <p role="status">We got your message. The answer comes to your email.</p> : (
+        <form onSubmit={f.submit} key={user?.id}>
+          {f.error && <div className="auth-error" role="alert">{f.error}</div>}
+          <div className="field"><label htmlFor="ask-name">Name</label><input id="ask-name" name="name" className="input" autoComplete="name" maxLength={80} required defaultValue={user?.name} /></div>
+          <div className="field"><label htmlFor="ask-email">Email</label><input id="ask-email" name="email" type="email" className="input" autoComplete="email" required defaultValue={user?.email} /></div>
+          <div className="field hp-wide"><label htmlFor="ask-text">What happened?</label><textarea id="ask-text" name="message" className="textarea" rows={5} minLength={5} maxLength={3000} required placeholder="Tell us which campaign or clip it is about" /></div>
+          <input className="hp-trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+          <div className="hp-send"><button className="ck-start" disabled={f.busy}><Mail size={17} />{f.busy ? 'Sending...' : 'Send message'}</button>{site.supportEmail && <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>}</div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 export function HelpPage() {
   const [q, setQ] = useState('');
   const term = q.trim().toLowerCase();
@@ -114,7 +139,7 @@ export function HelpPage() {
       <div className="po-wrap hp" aria-live="polite">
         {groups.map((g) => <section key={g.group} id={g.id}><h2>{g.group}</h2><Faq key={term} first={term ? 0 : -1} items={g.items} /></section>)}
         {!groups.length && <p className="ck-none">No answers match "{q}".</p>}
-        <div className="hp-ask"><div><h2>Still stuck?</h2><p>{site.supportEmail ? 'Write to us and say which campaign or clip it is about.' : 'See the whole path from campaign to payment.'}</p></div>{site.supportEmail ? <a className="ck-start" href={`mailto:${site.supportEmail}`}><Mail size={17} />Write to us</a> : <Link className="ck-start" to="/how-it-works">How it works</Link>}</div>
+        <Ask />
       </div>
     </Page>
   );

@@ -11,8 +11,9 @@ The first account made on the site is the admin. Sign up yourself before you sha
 | All campaigns | Every campaign. Open one to edit, pause, end it or review its clips |
 | People | Find accounts, make or remove admins, block people, make a new password |
 | Announcements | The top bar, the pop-up and notifications |
+| Support | Messages from the help page. Answer them and mark them as done |
 | Edit site | Click any text, link, picture or video on the site and change it |
-| Admin settings | Your fee, limits, ways to pay, site name, logo, support email and sign ups |
+| Admin settings | Your fee, limits, ways to pay, email, site name, logo, browser icon, tab title, search text, picture for shared links, social links, terms, privacy, support email and sign ups |
 
 An admin can also do everything a creator or a clipper can do.
 
@@ -26,6 +27,16 @@ An admin can also do everything a creator or a clipper can do.
 6. When a campaign ends, the budget nobody earned shows under **Unused budgets to send back**.
 
 The fee starts at 0%. Change it in **Admin settings**. A payment keeps the fee that was set when it was started.
+
+## Email
+
+Any mail company that gives you SMTP details works, for example Amazon SES, Brevo, Mailgun, Postmark, Resend or Google Workspace.
+
+1. Make an account there and confirm your domain. They show you which DNS records to add. Without those, your email lands in spam.
+2. Put `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `.env`. Set `PUBLIC_URL` to the address of your site, because the links use it.
+3. Restart Clipy, open **Admin settings** and press **Send me a test email**.
+
+Once email is connected, people have to confirm their address before they can post a campaign, send a clip or ask for a payout. Admins do not have to. Announcements you send to many people stay inside the dashboard and are not emailed.
 
 ## Online payments
 
@@ -176,7 +187,18 @@ Send `Authorization: Bearer <token>` from `POST /api/auth/login`, or use the log
 - **Automatic payouts and refunds.** You send them yourself, then mark them in **Money**.
 - **Automatic view counts.** The creator types in the views, and an admin can correct them. Reading them automatically needs approval from each app.
 - **Taxes and identity checks.** Holding money for other people has legal rules in most countries. Ask a local expert before you take real payments.
-- **Disputes.** People contact your support email. There is no dispute screen.
-- **Email.** No verification, password reset or notification emails are sent. Notifications show inside the dashboard.
+- **Disputes.** People write to support. There is no dispute screen.
+- **Two step login, and deleting your own account.** See [Things a site needs](MUST_HAVE.md) for the full list.
 
-After 10 wrong passwords an account has to wait 15 minutes. Thumbnails can be opened without logging in by anyone who has their random address.
+## Safety
+
+| What | How |
+| --- | --- |
+| Passwords | Saved with scrypt. At least 8 characters |
+| Login tokens and email links | Only a SHA-256 fingerprint is saved (`server/keys.js`) |
+| Wrong passwords | 10 from one place or 60 for one account stop logins to it for 15 minutes |
+| Requests from one address | 900 a minute, 20 sign ups, 10 password links and 5 support messages an hour (`server/security.js`) |
+| Other websites | Changes sent from another website are refused, and a content policy blocks foreign scripts |
+| Database copies | Once a day in `data/backups`, the last 7 stay |
+
+The limits are counted in memory. If you ever run more than one server, move them to a shared store such as Redis. Thumbnails can be opened without logging in by anyone who has their random address.

@@ -2,6 +2,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { DATA_DIR } from './config.js';
+import { keyOf } from './keys.js';
 
 // SQLite WAL database pattern adapted from Jules-final (Reinhart-py/Jules-final).
 const DB_PATH = path.join(DATA_DIR, 'clipy.db');
@@ -13,6 +14,7 @@ db.exec(`
   PRAGMA temp_store = MEMORY;
   PRAGMA cache_size = -32000;
   PRAGMA foreign_keys = ON;
+  PRAGMA busy_timeout = 5000;
 
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -152,6 +154,17 @@ const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.na
 if (!userColumns.includes('account_type')) db.exec("ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'clipper'");
 if (!userColumns.includes('payout_note')) db.exec("ALTER TABLE users ADD COLUMN payout_note TEXT NOT NULL DEFAULT ''");
 if (!userColumns.includes('suspended')) db.exec('ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0');
+if (!userColumns.includes('verified')) db.exec('ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0');
+if (!userColumns.includes('email_notices')) db.exec('ALTER TABLE users ADD COLUMN email_notices INTEGER NOT NULL DEFAULT 1');
+const sessionColumns = db.prepare('PRAGMA table_info(sessions)').all().map((c) => c.name);
+if (!sessionColumns.includes('agent')) db.exec("ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT ''");
+if (!sessionColumns.includes('seen_at')) db.exec('ALTER TABLE sessions ADD COLUMN seen_at INTEGER NOT NULL DEFAULT 0');
+// Older versions saved login tokens as they are. Only their fingerprint is kept now, and people stay logged in.
+for (const { token } of db.prepare("SELECT token FROM sessions WHERE token NOT LIKE 'h:%'").all()) db.prepare('UPDATE sessions SET token = ? WHERE token = ?').run(keyOf(token), token);
+db.exec(`
+  CREATE TABLE IF NOT EXISTS auth_links (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, expires_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS support (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, message TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+`);
 
 export function newId(prefix = '') {
   const raw = crypto.randomBytes(8).toString('hex');
@@ -175,6 +188,8 @@ export function sanitizeUser(row) {
     role: row.role,
     accountType: row.account_type,
     payoutNote: row.payout_note,
+    verified: Boolean(row.verified),
+    emailNotices: Boolean(row.email_notices),
     avatarColor: row.avatar_color,
     defaultAspect: row.default_aspect,
     defaultQuality: row.default_quality,

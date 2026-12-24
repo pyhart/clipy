@@ -2,5 +2,10 @@
 export async function onRequest({ request, env }) {
   if (!env.BACKEND_URL) return Response.json({ error: 'Set BACKEND_URL in the Pages project settings.' }, { status: 502 });
   const { pathname, search } = new URL(request.url);
-  return fetch(new Request(new URL(pathname + search, env.BACKEND_URL), request), { redirect: 'manual' });
+  const forward = new Request(new URL(pathname + search, env.BACKEND_URL), request);
+  /* The server counts tries per visitor. It believes this address only together with the shared secret. */
+  forward.headers.set('X-Client-IP', request.headers.get('CF-Connecting-IP') || '');
+  if (env.PROXY_SECRET) forward.headers.set('X-Proxy-Secret', env.PROXY_SECRET);
+  else forward.headers.delete('X-Proxy-Secret');
+  return fetch(forward, { redirect: 'manual' });
 }

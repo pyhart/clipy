@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { PUBLIC_URL } from './mail.js';
 import { Bad } from './settings.js';
 
 /* Online payments. The keys are secrets, so they live in .env and never in the database or the browser.
@@ -10,7 +11,6 @@ const API = {
   razorpay: TEST || 'https://api.razorpay.com',
   paypal: TEST || (e.PAYPAL_MODE === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com')
 };
-export const PUBLIC_URL = (e.PUBLIC_URL || 'http://localhost:5173').replace(/\/+$/, '');
 const NAMES = { stripe: 'Card', paypal: 'PayPal', razorpay: 'Razorpay' };
 const NEEDS = { stripe: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'], paypal: ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'], razorpay: ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'] };
 const ready = (id) => Boolean(NEEDS[id]?.every((k) => e[k]));

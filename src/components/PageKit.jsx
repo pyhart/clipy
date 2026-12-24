@@ -5,11 +5,11 @@ import { ArrowRight, Check, Copy, Plus } from 'lucide-react';
 import { PublicLayout, LinkIcon } from './PublicLayout.jsx';
 import { Reveal, ShineButton } from './Motion.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { withBrand } from '../editable/site.js';
+import { homeTitle, withBrand } from '../editable/site.js';
 
 export function useTitle(title) {
   useEffect(() => {
-    document.title = withBrand(title ? `${title} | Clipy` : 'Clipy | Get paid to clip videos');
+    document.title = title ? withBrand(`${title} | Clipy`) : homeTitle();
   }, [title]);
 }
 

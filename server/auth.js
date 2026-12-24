@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import { CONFIG } from './config.js';
 import { db, getUserWorkspaces, sanitizeUser } from './db.js';
+import { keyOf } from './keys.js';
+
+export { keyOf };
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -17,20 +20,23 @@ export function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
-export function createSession(userId, activeWorkspaceId = null) {
+/* A made up password, checked when an email is unknown, so both cases take the same time. */
+export const NOBODY = hashPassword(crypto.randomBytes(16).toString('hex'));
+
+export function createSession(userId, activeWorkspaceId = null, agent = '') {
   const token = crypto.randomBytes(32).toString('hex');
   const now = Date.now();
   const expiresAt = now + CONFIG.sessionDays * 24 * 60 * 60 * 1000;
   db.prepare(`
-    INSERT INTO sessions (token, user_id, active_workspace_id, expires_at, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(token, userId, activeWorkspaceId, expiresAt, now);
+    INSERT INTO sessions (token, user_id, active_workspace_id, expires_at, created_at, seen_at, agent)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(keyOf(token), userId, activeWorkspaceId, expiresAt, now, now, String(agent || '').slice(0, 200));
   return { token, expiresAt };
 }
 
 export function deleteSession(token) {
   if (!token) return;
-  db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  db.prepare('DELETE FROM sessions WHERE token = ?').run(keyOf(token));
 }
 
 export function parseCookies(req) {
@@ -79,21 +85,24 @@ export function clearSessionCookie(res) {
 }
 
 export function getAuthContext(req) {
-  const token = extractToken(req);
-  if (!token) return null;
+  const raw = extractToken(req);
+  if (!raw) return null;
+  const token = keyOf(raw);
 
   const sess = db.prepare(
-    'SELECT token, user_id, active_workspace_id, expires_at FROM sessions WHERE token = ?'
+    'SELECT token, user_id, active_workspace_id, expires_at, seen_at FROM sessions WHERE token = ?'
   ).get(token);
 
   if (!sess) return null;
   if (sess.expires_at < Date.now()) {
-    deleteSession(token);
+    deleteSession(raw);
     return null;
   }
 
   const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(sess.user_id);
   if (!userRow || userRow.suspended) return null;
+
+  if (Date.now() - sess.seen_at > 10 * 60000) db.prepare('UPDATE sessions SET seen_at = ? WHERE token = ?').run(Date.now(), token);
 
   const workspaces = getUserWorkspaces(userRow.id);
   const requestedWs = req.headers['x-workspace-id'] || req.query?.workspaceId || sess.active_workspace_id;

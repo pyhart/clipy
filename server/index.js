@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import multer from 'multer';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import {
   CLIPS_DIR,
   CONFIG,
@@ -23,6 +23,7 @@ import {
 import {
   clearSessionCookie,
   createSession,
+  NOBODY,
   deleteSession,
   extractToken,
   getAuthContext,
@@ -31,7 +32,7 @@ import {
   setSessionCookie,
   verifyPassword
 } from './auth.js';
-import { addSseClient, broadcast } from './services/events.js';
+import { openClients, addSseClient, broadcast } from './services/events.js';
 import {
   detectFfmpeg,
   extractThumbnail,
@@ -42,13 +43,20 @@ import {
 } from './services/ffmpeg.js';
 import { enqueueRenderJob, getQueueStats, resumeInterruptedJobs } from './services/queue.js';
 import { market } from './market.js';
-import { signupsOpen, site } from './settings.js';
+import { account, goodEmail, sendVerify, warn } from './account.js';
+import { PUBLIC_URL } from './mail.js';
+import { HOUR, forget, headers, hit, housekeeping, ipOf, limit, ownSiteOnly, roomFor, tooMany, tries } from './security.js';
+import { dress, signupsOpen, site } from './settings.js';
 import { getWhatsAppConfig, saveWhatsAppConfig } from './integrations/whatsapp.js';
 
 const app = express();
 app.disable('x-powered-by');
 // A proxy on this machine or private network (nginx, Docker) may say who the visitor is.
 app.set('trust proxy', 'loopback, uniquelocal');
+app.use(headers, ownSiteOnly);
+// Videos load in many small parts and payment companies send in bursts, so those are not counted.
+const everyone = limit('all', 900, 60000);
+app.use('/api', (req, res, next) => (/^\/(media|site\/files|webhooks)\//.test(req.path) ? next() : everyone(req, res, next)));
 // Payment companies sign the exact bytes they send, so those are kept for the check.
 app.use(express.json({ limit: '5mb', verify: (req, _res, buf) => { if (req.url.startsWith('/api/webhooks/pay/')) req.rawBody = buf; } }));
 
@@ -70,7 +78,7 @@ const upload = multer({
     if (file.mimetype?.startsWith('video/') || /\.(mp4|mov|webm|mkv|avi|m4v|ogv)$/i.test(file.originalname || '')) {
       cb(null, true);
     } else {
-      cb(new Error('Only video files are supported'));
+      cb(Object.assign(new Error('Only video files are supported'), { status: 400 }));
     }
   }
 });
@@ -175,19 +183,12 @@ function streamMediaFile(req, res, filePath, mimeType) {
 /* ---------------- Health ---------------- */
 app.get('/api/health', async (_req, res) => {
   const tools = await detectFfmpeg();
-  res.json({
-    ok: true,
-    name: 'clipy',
-    node: process.version,
-    ffmpeg: tools.ffmpeg,
-    ffprobe: tools.ffprobe,
-    ffmpegVersion: tools.ffmpegVersion,
-    queue: getQueueStats()
-  });
+  res.json({ ok: true, name: 'clipy', ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe });
 });
 
 /* ---------------- SSE ---------------- */
 app.get('/api/events', requireAuth, (req, res) => {
+  if (openClients(req.auth.user.id) >= 12) return res.status(429).json({ error: 'Too many open tabs' });
   const wsId = req.auth.activeWorkspace?.id || null;
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
@@ -203,7 +204,7 @@ app.get('/api/events', requireAuth, (req, res) => {
 /* ---------------- Auth ---------------- */
 const AVATAR_COLORS = ['#13294b', '#1d3a66', '#1f56b8', '#a8823c', '#2c4a52', '#3d4957'];
 
-app.post('/api/auth/signup', (req, res) => {
+app.post('/api/auth/signup', limit('signup', 20, HOUR), (req, res) => {
   // The first account can always be created, so a new server is never locked out.
   // It also becomes the admin.
   const first = !db.prepare('SELECT 1 FROM users LIMIT 1').get();
@@ -211,15 +212,15 @@ app.post('/api/auth/signup', (req, res) => {
     return res.status(403).json({ error: 'Sign ups are closed. Ask the admin for an account.' });
   }
   const name = String(req.body?.name || '').trim().slice(0, 80);
-  const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 160);
+  const email = goodEmail(req.body?.email);
   const password = String(req.body?.password || '');
   const workspaceName = String(req.body?.workspaceName || '').trim().slice(0, 64) || 'My videos';
 
   const accountType = req.body?.accountType === 'creator' ? 'creator' : 'clipper';
 
   if (!name) return res.status(400).json({ error: 'Name is required' });
-  if (!email || !email.includes('@')) return res.status(400).json({ error: 'Valid email is required' });
-  if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  if (!email) return res.status(400).json({ error: 'Valid email is required' });
+  if (password.length < 8) return res.status(400).json({ error: 'Use at least 8 characters for the password' });
 
   const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
   if (exists) return res.status(409).json({ error: 'An account with this email already exists' });
@@ -233,10 +234,11 @@ app.post('/api/auth/signup', (req, res) => {
   `).run(userId, email, name, hashPassword(password), first ? 'admin' : 'user', color, accountType, now, now);
 
   const ws = createWorkspaceForUser(userId, workspaceName);
-  const sess = createSession(userId, ws.id);
+  const sess = createSession(userId, ws.id, req.get('user-agent'));
   setSessionCookie(res, sess.token);
 
   const user = sanitizeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
+  sendVerify(user);
   res.status(201).json({
     user,
     token: sess.token,
@@ -245,11 +247,9 @@ app.post('/api/auth/signup', (req, res) => {
   });
 });
 
-// Ten wrong passwords from one place stop more tries for 15 minutes.
-const misses = new Map();
-setInterval(() => { for (const [k, m] of misses) if (m.until < Date.now()) misses.delete(k); }, 60000).unref();
-
-app.post('/api/auth/login', (req, res) => {
+// Ten wrong passwords from one place stop more tries for 15 minutes. So do 60 for one account from anywhere.
+const QUARTER = 15 * 60000;
+app.post('/api/auth/login', limit('login', 100, QUARTER), (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
   if (!email || !password) {
@@ -257,20 +257,21 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
-  const key = `${email}|${req.ip}`;
-  const miss = misses.get(key);
-  if (miss?.n >= 10 && miss.until > Date.now()) return res.status(429).json({ error: 'Too many tries. Wait 15 minutes and try again.' });
-  if (!row || !verifyPassword(password, row.password_hash)) {
-    misses.set(key, { n: (miss?.n || 0) + 1, until: Date.now() + 15 * 60000 });
+  const here = `miss|${email}|${ipOf(req)}`;
+  const anywhere = `miss|${email}`;
+  if (tries(here) >= 10 || tries(anywhere) >= 60) return tooMany(res, QUARTER / 1000);
+  if (!verifyPassword(password, row?.password_hash || NOBODY) || !row) {
+    hit(here, 10, QUARTER);
+    hit(anywhere, 60, QUARTER);
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
-  misses.delete(key);
+  forget(here);
   if (row.suspended) return res.status(403).json({ error: 'This account is blocked. Contact support.' });
 
   const workspaces = getUserWorkspaces(row.id);
   const activeWorkspace = workspaces[0] || createWorkspaceForUser(row.id, 'My videos');
-  const sess = createSession(row.id, activeWorkspace.id);
+  const sess = createSession(row.id, activeWorkspace.id, req.get('user-agent'));
   setSessionCookie(res, sess.token);
 
   res.json({
@@ -313,23 +314,26 @@ app.patch('/api/auth/profile', requireAuth, (req, res) => {
   const accountType = ['creator', 'clipper'].includes(req.body?.accountType) ? req.body.accountType : req.auth.user.accountType;
   const payoutNote = req.body?.payoutNote !== undefined ? String(req.body.payoutNote).trim().slice(0, 200) : req.auth.user.payoutNote;
 
+  const emailNotices = typeof req.body?.emailNotices === 'boolean' ? req.body.emailNotices : req.auth.user.emailNotices;
+
   if (!name) return res.status(400).json({ error: 'Name cannot be empty' });
   const now = Date.now();
   db.prepare(`
     UPDATE users
-    SET name = ?, default_aspect = ?, default_quality = ?, default_format = ?, account_type = ?, payout_note = ?, updated_at = ?
+    SET name = ?, default_aspect = ?, default_quality = ?, default_format = ?, account_type = ?, payout_note = ?, email_notices = ?, updated_at = ?
     WHERE id = ?
-  `).run(name, aspect, quality, format, accountType, payoutNote, now, req.auth.user.id);
+  `).run(name, aspect, quality, format, accountType, payoutNote, emailNotices ? 1 : 0, now, req.auth.user.id);
+  if (payoutNote !== req.auth.user.payoutNote && req.auth.user.payoutNote) warn(req.auth.user, 'Your payment details were changed');
 
   const user = sanitizeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.auth.user.id));
   res.json({ user });
 });
 
-app.post('/api/auth/password', requireAuth, (req, res) => {
+app.post('/api/auth/password', requireAuth, limit('password', 20, HOUR), (req, res) => {
   const currentPassword = String(req.body?.currentPassword || '');
   const newPassword = String(req.body?.newPassword || '');
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters' });
+  if (newPassword.length < 8) {
+    return res.status(400).json({ error: 'Use at least 8 characters for the new password' });
   }
   const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.auth.user.id);
   if (!row || !verifyPassword(currentPassword, row.password_hash)) {
@@ -337,10 +341,14 @@ app.post('/api/auth/password', requireAuth, (req, res) => {
   }
   db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
     .run(hashPassword(newPassword), Date.now(), req.auth.user.id);
+  // Whoever knew the old password is logged out everywhere else.
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(req.auth.user.id, req.auth.token);
+  warn(req.auth.user, 'Your password was changed');
   res.json({ ok: true });
 });
 
 /* ---------------- Marketplace ---------------- */
+app.use('/api', account);
 app.use('/api', site);
 app.use('/api', market);
 
@@ -472,7 +480,7 @@ app.get('/api/sources', requireAuth, (req, res) => {
   res.json({ sources: rows.map(formatSource) });
 });
 
-app.post('/api/sources/upload', requireAuth, upload.single('video'), async (req, res) => {
+app.post('/api/sources/upload', requireAuth, roomFor, upload.single('video'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'No video file uploaded' });
   }
@@ -900,7 +908,7 @@ app.post('/api/clips/bulk-download', requireAuth, (req, res) => {
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="${archiveName}"`);
 
-  const archive = archiver('zip', { zlib: { level: 1 } });
+  const archive = new ZipArchive({ zlib: { level: 1 } });
   archive.on('error', () => {
     if (!res.headersSent) res.status(500).end();
   });
@@ -941,16 +949,20 @@ app.use((err, _req, res, _next) => {
     return res.status(400).json({ error: err.message });
   }
   if (err) {
-    return res.status(400).json({ error: err.message || 'Request failed' });
+    // Only messages written for people are shown. Anything else stays in the server log.
+    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.type ? 'The request could not be read' : err.message });
+    console.error(err);
+    return res.status(500).json({ error: 'Something went wrong. Try again.' });
   }
 });
 
 /* ---------------- Static Production Frontend ---------------- */
 if (fs.existsSync(DIST_DIR)) {
-  app.use(express.static(DIST_DIR));
+  const page = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
+  app.use(express.static(DIST_DIR, { index: false }));
   app.use((req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
-    res.sendFile(path.join(DIST_DIR, 'index.html'));
+    res.set('Cache-Control', 'no-cache').type('html').send(dress(page, PUBLIC_URL));
   });
 }
 
@@ -964,11 +976,13 @@ function getLanIp() {
   return null;
 }
 
-app.listen(CONFIG.port, CONFIG.host, async (err) => {
+const server = app.listen(CONFIG.port, CONFIG.host, async (err) => {
   if (err) {
     console.error(err.code === 'EADDRINUSE' ? `Port ${CONFIG.port} is already used. Stop the other program first, or set PORT.` : err.message);
     process.exit(1);
   }
+  housekeeping();
+  setInterval(housekeeping, HOUR).unref();
   const tools = await detectFfmpeg();
   const resumed = resumeInterruptedJobs();
   if (resumed) console.log(`Resumed ${resumed} interrupted render(s)`);
@@ -977,3 +991,6 @@ app.listen(CONFIG.port, CONFIG.host, async (err) => {
   if (lan) console.log(`LAN URL: http://${lan}:${CONFIG.port}`);
   console.log(`FFmpeg: ${tools.ffmpeg ? 'available' : 'not found'} | FFprobe: ${tools.ffprobe ? 'available' : 'not found'}`);
 });
+// Slow senders cannot hold connections open. Large uploads may take up to two hours.
+server.headersTimeout = 20000;
+server.requestTimeout = 2 * HOUR;

@@ -19,6 +19,11 @@ const SourcesPage = pick(() => import('./pages/SourcesPage.jsx'), 'SourcesPage')
 const ClipsPage = pick(() => import('./pages/ClipsPage.jsx'), 'ClipsPage');
 const HistoryPage = pick(() => import('./pages/HistoryPage.jsx'), 'HistoryPage');
 const WorkspacesPage = pick(() => import('./pages/WorkspacesPage.jsx'), 'WorkspacesPage');
+const accountPages = () => import('./pages/AccountPages.jsx');
+const ForgotPage = pick(accountPages, 'ForgotPage');
+const ResetPage = pick(accountPages, 'ResetPage');
+const VerifyPage = pick(accountPages, 'VerifyPage');
+const LegalPage = pick(accountPages, 'LegalPage');
 const market = () => import('./pages/MarketPages.jsx');
 const FindCampaignsPage = pick(market, 'FindCampaignsPage');
 const MyCampaignsPage = pick(market, 'MyCampaignsPage');
@@ -29,7 +34,7 @@ const SettingsPage = pick(() => import('./pages/SettingsPage.jsx'), 'SettingsPag
 
 const admin = () => import('./pages/AdminPages.jsx');
 const AdminOnly = pick(admin, 'AdminOnly');
-const ADMIN = [['money', 'AdminMoneyPage'], ['campaigns', 'AdminCampaignsPage'], ['people', 'AdminPeoplePage'], ['messages', 'AdminMessagesPage'], ['settings', 'AdminSettingsPage']].map(([path, name]) => ({ path, View: pick(admin, name) }));
+const ADMIN = [['money', 'AdminMoneyPage'], ['campaigns', 'AdminCampaignsPage'], ['people', 'AdminPeoplePage'], ['messages', 'AdminMessagesPage'], ['support', 'AdminSupportPage'], ['settings', 'AdminSettingsPage']].map(([path, name]) => ({ path, View: pick(admin, name) }));
 const SiteEditorPage = pick(() => import('./pages/SiteEditorPage.jsx'), 'SiteEditorPage');
 
 const PUBLIC = [
@@ -76,6 +81,11 @@ export default function App() {
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/signup" element={<AuthPage mode="signup" />} />
+            <Route path="/forgot" element={<ForgotPage />} />
+            <Route path="/reset" element={<ResetPage />} />
+            <Route path="/verify" element={<VerifyPage />} />
+            <Route path="/terms" element={<LegalPage name="terms" />} />
+            <Route path="/privacy" element={<LegalPage name="privacy" />} />
             <Route
               path="/app"
               element={

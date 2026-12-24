@@ -7,6 +7,12 @@ export function addSseClient(res, userId, workspaceId) {
   return () => clients.delete(client);
 }
 
+/* Closes the live connection of someone who was logged out or blocked. */
+export function dropClients(userId) {
+  for (const c of clients) if (c.userId === userId) { c.res.end(); clients.delete(c); }
+}
+export const openClients = (userId) => [...clients].filter((c) => c.userId === userId).length;
+
 export function broadcast(event, payload, { workspaceId = null, userId = null } = {}) {
   if (!clients.size) return;
   const frame = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;

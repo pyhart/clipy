@@ -1,6 +1,7 @@
 import express from 'express';
 import { requireAuth } from './auth.js';
 import { db, newId } from './db.js';
+import { mailReady } from './mail.js';
 import { capturePaypal, gatewayStatus, openGateways, readWebhook, startCheckout } from './gateways.js';
 import { Bad, getSettings, isAdmin, log, notify, notifyAdmins, requireAdmin, route, text } from './settings.js';
 
@@ -161,6 +162,9 @@ const ownCampaign = (req) => {
   return c;
 };
 
+/* With email set up, people confirm theirs before they post, send clips or ask for money. */
+const confirmed = (req, res, next) => (mailReady() && !req.auth.user.verified && !isAdmin(req) ? res.status(403).json({ error: 'Confirm your email first. The link is in your inbox, and you can get a new one in Settings.' }) : next());
+
 /* Public: anyone can see open campaigns before signing up. */
 market.get('/campaigns', route((req, res) => {
   const rows = db.prepare(`${CAMPAIGN} WHERE c.status = 'active' ORDER BY c.created_at DESC LIMIT 200`).all();
@@ -171,7 +175,7 @@ market.get('/my/campaigns', requireAuth, route((req, res) => {
   res.json({ campaigns: db.prepare(`${CAMPAIGN} WHERE c.owner_id = ? ORDER BY c.created_at DESC`).all(req.auth.user.id).map((c) => showCampaign(c, req.auth.user.id)) });
 }));
 
-market.post('/campaigns', requireAuth, route((req, res) => {
+market.post('/campaigns', requireAuth, confirmed, route((req, res) => {
   const c = readCampaign(req.body || {});
   const amount = cents(req.body?.budget, 'Budget', getSettings().minBudget, 1000000);
   const id = newId('cmp');
@@ -283,7 +287,7 @@ market.patch('/campaigns/:id', requireAuth, route((req, res) => {
   res.json({ campaign: showCampaign(campaignById(old.id), req.auth.user.id) });
 }));
 
-market.post('/campaigns/:id/submissions', requireAuth, route((req, res) => {
+market.post('/campaigns/:id/submissions', requireAuth, confirmed, route((req, res) => {
   const c = campaignById(req.params.id);
   if (!c || c.status !== 'active') throw new Bad('This campaign is not taking clips', 404);
   if (c.owner_id === req.auth.user.id) throw new Bad('You cannot send clips to your own campaign');
@@ -350,7 +354,7 @@ market.get('/my/submissions', requireAuth, route((req, res) => {
 }));
 
 /* A payout is always the whole balance. The payment details are copied, so later changes in Settings do not redirect it. */
-market.post('/my/payouts', requireAuth, route((req, res) => {
+market.post('/my/payouts', requireAuth, confirmed, route((req, res) => {
   const me = req.auth.user;
   if (!me.payoutNote) throw new Bad('Add your payment details in Settings first');
   const id = newId('pay');

@@ -43,6 +43,7 @@ export const CONFIG = {
   ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
   ffprobePath: process.env.FFPROBE_PATH || 'ffprobe',
   maxUploadBytes: Number(process.env.MAX_UPLOAD_MB || 2048) * 1024 * 1024,
+  maxStorageBytes: Number(process.env.MAX_STORAGE_GB || 20) * 1024 ** 3,
   renderConcurrency: Math.max(1, Number(process.env.RENDER_CONCURRENCY || 2)),
   sessionDays: Math.max(1, Number(process.env.SESSION_DAYS || 30)),
   signupsEnabled: String(process.env.SIGNUPS_ENABLED || 'true').toLowerCase() !== 'false',

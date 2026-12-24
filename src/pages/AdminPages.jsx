@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Link, Navigate, Outlet } from 'react-router-dom';
-import { Check, ImagePlus, Megaphone, PenLine, Plus, Search, Send, Trash2, Users, Wallet } from 'lucide-react';
+import { Check, ImagePlus, LifeBuoy, Mail, Megaphone, PenLine, Plus, Search, Send, Trash2, Users, Wallet } from 'lucide-react';
 import { apiRequest } from '../lib/api.js';
 import { formatDate, money, views } from '../lib/format.js';
 import { MoneyChart } from '../components/MoneyChart.jsx';
-import { PromoBar } from '../components/PublicLayout.jsx';
+import { PromoBar, SOCIAL } from '../components/PublicLayout.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { site } from '../editable/site.js';
@@ -15,7 +15,7 @@ export const AdminOnly = () => (useAuth().user?.role === 'admin' ? <Outlet conte
 const Wait = ({ error }) => <p className="mk-note" role={error ? 'alert' : undefined}>{error || 'Loading...'}</p>;
 export const Field = ({ id, label, children, ...rest }) => <div className="field"><label htmlFor={id}>{label}</label>{children || <input id={id} className="input" {...rest} />}</div>;
 export const Panel = ({ title, side, children }) => <section className="panel"><div className="panel-head"><h2>{title}</h2>{side}</div>{children}</section>;
-const Toggle = ({ label, on, set }) => <label className="ad-toggle"><input type="checkbox" role="switch" checked={on} onChange={(e) => set(e.target.checked)} /><i />{label}</label>;
+export const Toggle = ({ label, on, set }) => <label className="ad-toggle"><input type="checkbox" role="switch" checked={on} onChange={(e) => set(e.target.checked)} /><i />{label}</label>;
 
 /* Runs one admin action, shows the result and reloads the list. */
 export function useAct(reload) {
@@ -158,7 +158,7 @@ function useSettings() {
   const [act, busy] = useAct(load);
   const save = async (body, msg) => {
     const out = await act('/api/admin/settings', 'PUT', body, msg);
-    if (out) { const { payMethods, ...rest } = out.settings; Object.assign(site, rest); }
+    if (out) { const { payMethods, terms, privacy, ...rest } = out.settings; Object.assign(site, rest, { terms: Boolean(terms), privacy: Boolean(privacy) }); }
     return out;
   };
   return { data, error, save, busy };
@@ -256,6 +256,20 @@ function Gateways() {
   );
 }
 
+function MailPanel() {
+  const { data } = useApi('/api/admin/mail');
+  const [act, busy] = useAct();
+  const { push } = useToast();
+  if (!data) return null;
+  const test = async () => { const out = await act('/api/admin/mail/test', 'POST'); if (out) push(`Sent to ${out.to}`); };
+  return (
+    <Panel title="Email" side={<State s={data.ready ? 'active' : 'ended'} words={{ active: 'Connected', ended: 'Not connected' }} />}><div className="panel-body stack" style={{ gap: 14 }}>
+      {data.ready ? <div><button type="button" className="btn btn-secondary" disabled={busy} onClick={test}><Mail size={16} />Send me a test email</button></div>
+        : <><p className="mk-small">Until this is connected, people cannot reset a forgotten password by themselves.</p><span className="mk-small">Add to the .env file on the server: <code>{data.missing.join(', ')}</code></span></>}
+    </div></Panel>
+  );
+}
+
 function SettingsForms({ s: start, locked, save, busy }) {
   const [s, setS] = useState(start);
   const f = (k) => ({ value: s[k], onChange: (e) => setS({ ...s, [k]: e.target.value }) });
@@ -271,16 +285,34 @@ function SettingsForms({ s: start, locked, save, busy }) {
       <div><button className="btn btn-primary" disabled={busy}>Save</button></div>
     </form></Panel>
     <Gateways />
+    <MailPanel />
     <Panel title="Other ways to pay"><form className="panel-body stack" style={{ gap: 16 }} onSubmit={submit(['payMethods'], 'Ways to pay saved')}>
       {ways.map((w, i) => <fieldset className="ad-way" key={i}><div className="grid-2"><Field id={`w-n${i}`} label="Name" required maxLength={60} placeholder="Bank transfer, PayPal, Stripe" value={w.name} onChange={(e) => way(i, 'name', e.target.value)} /><Field id={`w-l${i}`} label="Payment link (optional)" placeholder="https://" value={w.link} onChange={(e) => way(i, 'link', e.target.value)} /></div>
         <Field id={`w-d${i}`} label="What the creator needs to know"><textarea id={`w-d${i}`} className="textarea" rows={3} maxLength={600} placeholder="Account name and number, or the email to send to" value={w.details} onChange={(e) => way(i, 'details', e.target.value)} /></Field>
         <div><button type="button" className="btn btn-secondary btn-sm" onClick={() => setS({ ...s, payMethods: ways.filter((_, n) => n !== i) })}><Trash2 size={15} />Remove</button></div></fieldset>)}
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}><button type="button" className="btn btn-secondary" disabled={ways.length >= 10} onClick={() => setS({ ...s, payMethods: [...ways, { name: '', details: '', link: '' }] })}><Plus size={16} />Add a way to pay</button><button className="btn btn-primary" disabled={busy}>Save ways to pay</button></div>
     </form></Panel>
-    <Panel title="Name and contact"><form className="panel-body stack" style={{ gap: 16 }} onSubmit={submit(['brand', 'logo', 'supportEmail', 'signups'], 'Saved')}>
+    <Panel title="Name and contact"><form className="panel-body stack" style={{ gap: 16 }} onSubmit={submit(['brand', 'logo', 'icon', 'supportEmail', 'signups'], 'Saved')}>
       <div className="grid-2"><Field id="s-brand" label="Name of the site" maxLength={30} required {...f('brand')} /><Field id="s-mail" label="Support email" type="email" {...f('supportEmail')} /></div>
       <div className="field"><label>Logo</label><div className="row" style={{ gap: 8 }}><FilePick label="Upload logo" value={s.logo} set={(logo) => setS((x) => ({ ...x, logo }))} />{s.logo && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setS({ ...s, logo: '' })}>Use the normal logo</button>}</div></div>
+      <div className="field"><label>Browser icon</label><div className="row" style={{ gap: 8 }}><FilePick label="Upload icon" value={s.icon} set={(icon) => setS((x) => ({ ...x, icon }))} />{s.icon && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setS({ ...s, icon: '' })}>Use the normal icon</button>}</div><span className="mk-small">The small picture in the browser tab. Use a square one.</span></div>
       {locked ? <p className="mk-small">Sign ups are turned off in the server settings.</p> : <Toggle label="New people can sign up" on={s.signups} set={(signups) => setS({ ...s, signups })} />}
+      <div><button className="btn btn-primary" disabled={busy}>Save</button></div>
+    </form></Panel>
+    <Panel title="Google and shared links"><form className="panel-body stack" style={{ gap: 16 }} onSubmit={submit(['tagline', 'description', 'shareImage'], 'Saved')}>
+      <Field id="s-tag" label="Title after the site name" maxLength={70} placeholder="Get paid to clip videos" {...f('tagline')} />
+      <Field id="s-desc" label="Short text about the site"><textarea id="s-desc" className="textarea" rows={2} maxLength={200} {...f('description')} /></Field>
+      <div className="field"><label>Picture for shared links</label><div className="row" style={{ gap: 8 }}><FilePick label="Upload picture" value={s.shareImage} set={(shareImage) => setS((x) => ({ ...x, shareImage }))} />{s.shareImage && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setS({ ...s, shareImage: '' })}>Remove</button>}</div></div>
+      <div><button className="btn btn-primary" disabled={busy}>Save</button></div>
+    </form></Panel>
+    <Panel title="Social links"><form className="panel-body stack" style={{ gap: 16 }} onSubmit={submit(['social'], 'Social links saved')}>
+      <div className="grid-2">{SOCIAL.map(([k, label]) => <Field key={k} id={`so-${k}`} label={label} placeholder="https://" value={s.social[k]} onChange={(e) => setS({ ...s, social: { ...s.social, [k]: e.target.value } })} />)}</div>
+      <div><button className="btn btn-primary" disabled={busy}>Save social links</button></div>
+    </form></Panel>
+    <Panel title="Terms and privacy"><form className="panel-body stack" style={{ gap: 16 }} onSubmit={submit(['terms', 'privacy'], 'Saved')}>
+      <Field id="s-terms" label="Terms"><textarea id="s-terms" className="textarea" rows={6} maxLength={60000} {...f('terms')} /></Field>
+      <Field id="s-priv" label="Privacy"><textarea id="s-priv" className="textarea" rows={6} maxLength={60000} {...f('privacy')} /></Field>
+      <p className="mk-small">Each page shows up on the site once you write it. Start a line with # to make it a heading.</p>
       <div><button className="btn btn-primary" disabled={busy}>Save</button></div>
     </form></Panel>
   </>;
@@ -289,4 +321,18 @@ export function AdminSettingsPage() {
   const { data, error, save, busy } = useSettings();
   if (!data) return <Wait error={error} />;
   return <div className="stack ad-form" style={{ gap: 20 }}><SettingsForms s={data.settings} locked={data.signupsLocked} save={save} busy={busy} /></div>;
+}
+
+/* ---------------- Support ---------------- */
+export function AdminSupportPage() {
+  const { data, error, load } = useApi('/api/admin/support');
+  const [act, busy] = useAct(load);
+  if (!data) return <Wait error={error} />;
+  const list = (items, text) => (items.length ? <ul className="mk-subs">{items.map((m) => (
+    <li className="mk-sub ad-msg" key={m.id}>
+      <div className="ad-line"><span><b>{m.name}</b> <a href={`mailto:${m.email}`}>{m.email}</a></span><small>{formatDate(m.createdAt)}</small></div>
+      <p>{m.message}</p>
+      <div className="row" style={{ gap: 8 }}><a className="btn btn-primary btn-sm" href={`mailto:${m.email}?subject=${encodeURIComponent(`${site.brand} support`)}`}><Mail size={15} />Answer</a><button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => act(`/api/admin/support/${m.id}`, 'PATCH', { done: !m.done })}>{m.done ? 'Open again' : 'Done'}</button></div>
+    </li>))}</ul> : <Empty Icon={LifeBuoy} text={text} />);
+  return <div className="stack" style={{ gap: 20 }}><Panel title="To answer">{list(data.items.filter((m) => !m.done), 'No messages to answer')}</Panel><Panel title="Answered">{list(data.items.filter((m) => m.done), 'Nothing here yet')}</Panel></div>;
 }

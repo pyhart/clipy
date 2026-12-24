@@ -6,7 +6,8 @@ import multer from 'multer';
 import { hashPassword, requireAuth } from './auth.js';
 import { CONFIG, DATA_DIR } from './config.js';
 import { db, newId } from './db.js';
-import { broadcast } from './services/events.js';
+import { mailLater, mailReady } from './mail.js';
+import { broadcast, dropClients } from './services/events.js';
 
 /* Everything the admin panel controls apart from money: settings, site edits, files, people and notifications. */
 db.exec(`
@@ -38,7 +39,8 @@ export const log = (req, action) => db.prepare('INSERT INTO admin_log (who, acti
 
 /* ---------------- Settings ---------------- */
 const DEFAULTS = {
-  brand: 'Clipy', logo: '', supportEmail: '', signups: true,
+  brand: 'Clipy', logo: '', icon: '', tagline: '', description: '', shareImage: '', supportEmail: '', signups: true,
+  social: { instagram: '', tiktok: '', youtube: '', x: '', facebook: '', linkedin: '' }, terms: '', privacy: '',
   feePercent: 0, minPayout: 10, minBudget: 1, payMethods: [],
   banner: { on: true, style: 'christmas', color: '', tag: 'Christmas', text: 'Get paid to clip', extra: 'this holiday', button: 'Find campaigns', link: '/campaigns', ends: '2027-01-01' },
   popup: { on: false, title: '', text: '', image: '', button: '', link: '', ends: '' }
@@ -63,7 +65,8 @@ const color = (v) => (/^#[0-9a-f]{6}$/i.test(v) ? v : '');
 const str = (max) => (v) => text(v, max);
 const shape = (rules) => (v, old) => Object.fromEntries(Object.entries(rules).map(([k, read]) => [k, v?.[k] === undefined ? old[k] : read(v[k])]));
 const CLEAN = {
-  brand: (v) => text(v, 30) || 'Clipy', logo: siteFile, supportEmail: str(120), signups: Boolean,
+  brand: (v) => text(v, 30) || 'Clipy', logo: siteFile, icon: siteFile, shareImage: siteFile, tagline: str(70), description: str(200), terms: str(60000), privacy: str(60000),
+  social: shape(Object.fromEntries(Object.keys(DEFAULTS.social).map((k) => [k, siteLink]))), supportEmail: str(120), signups: Boolean,
   feePercent: amount('The fee', 0, 90), minPayout: amount('The smallest payout', 0.01, 10000), minBudget: amount('The smallest budget', 1, 100000),
   payMethods: (v) => (Array.isArray(v) ? v : []).slice(0, 10).map((m) => ({ name: text(m?.name, 60), details: text(m?.details, 600), link: siteLink(m?.link) })).filter((m) => m.name),
   banner: shape({ on: Boolean, style: (v) => (['christmas', 'snow', 'party', 'plain'].includes(v) ? v : 'plain'), color, tag: str(30), text: str(80), extra: str(60), button: str(30), link: siteLink, ends: day }),
@@ -81,9 +84,12 @@ export function getSettings() {
 export const signupsOpen = () => CONFIG.signupsEnabled && getSettings().signups;
 
 /* ---------------- Notifications ---------------- */
-export function notify(userId, message, link = '') {
+export function notify(userId, message, link = '', quiet = false) {
   db.prepare('INSERT INTO notifications (id, user_id, text, link, created_at) VALUES (?, ?, ?, ?, ?)').run(newId('ntf'), userId, message, link, Date.now());
   broadcast('notice', { text: message }, { userId });
+  if (quiet || !mailReady()) return;
+  const u = db.prepare('SELECT email, name FROM users WHERE id = ? AND verified = 1 AND email_notices = 1 AND suspended = 0').get(userId);
+  if (u) mailLater({ to: u.email, subject: message, lines: [`Hi ${u.name},`, message], button: ['Open', link || '/app'], small: 'You can turn these emails off in Settings.' });
 }
 export const notifyAdmins = (message, link) => db.prepare("SELECT id FROM users WHERE role = 'admin' AND suspended = 0").all().forEach((u) => notify(u.id, message, link));
 
@@ -91,10 +97,15 @@ export const site = express.Router();
 
 /* Public: what every page needs before it draws. Payment details are never in here. */
 site.get('/site', route((_req, res) => {
-  const { payMethods, ...s } = getSettings();
+  const { payMethods, terms, privacy, ...s } = getSettings();
   const edits = { text: {}, link: {}, media: {} };
   for (const e of db.prepare('SELECT kind, key, value FROM site_edits').all()) edits[e.kind][e.key] = e.value;
-  res.set('Cache-Control', 'no-cache').json({ ...s, signups: signupsOpen(), edits });
+  res.set('Cache-Control', 'no-cache').json({ ...s, terms: Boolean(terms), privacy: Boolean(privacy), mail: mailReady(), signups: signupsOpen(), edits });
+}));
+site.get('/site/legal/:name', route((req, res) => {
+  const body = ['terms', 'privacy'].includes(req.params.name) && getSettings()[req.params.name];
+  if (!body) throw new Bad('Page not found', 404);
+  res.json({ text: body });
 }));
 
 const FILES = path.join(DATA_DIR, 'site');
@@ -128,7 +139,7 @@ site.put('/admin/settings', route((req, res) => {
   if (!next.length) throw new Bad('Nothing to save');
   const save = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value');
   for (const [k, v] of next) save.run(k, JSON.stringify(v));
-  const names = { feePercent: `fee to ${getSettings().feePercent}%`, payMethods: 'ways to pay', banner: 'top bar', popup: 'pop-up', minPayout: 'smallest payout', minBudget: 'smallest budget', supportEmail: 'support email', signups: 'sign ups', brand: 'name', logo: 'logo' };
+  const names = { feePercent: `fee to ${getSettings().feePercent}%`, payMethods: 'ways to pay', banner: 'top bar', popup: 'pop-up', minPayout: 'smallest payout', minBudget: 'smallest budget', supportEmail: 'support email', signups: 'sign ups', brand: 'name', logo: 'logo', icon: 'browser icon', tagline: 'tab title', description: 'search text', shareImage: 'share picture', social: 'social links', terms: 'terms', privacy: 'privacy page' };
   log(req, `Changed ${next.map(([k]) => names[k]).join(', ')}`);
   res.json({ settings: getSettings() });
 }));
@@ -150,7 +161,7 @@ site.put('/admin/edits', route((req, res) => {
 const upload = multer({
   storage: multer.diskStorage({ destination: FILES, filename: (_req, file, cb) => cb(null, `${newId('file')}${TYPES[file.mimetype]}`) }),
   limits: { fileSize: 80 * 1024 * 1024, files: 1 },
-  fileFilter: (_req, file, cb) => (TYPES[file.mimetype] ? cb(null, true) : cb(new Error('Use a JPG, PNG, WebP, GIF, MP4 or WebM file')))
+  fileFilter: (_req, file, cb) => (TYPES[file.mimetype] ? cb(null, true) : cb(new Bad('Use a JPG, PNG, WebP, GIF, MP4 or WebM file')))
 });
 site.post('/admin/files', upload.single('file'), route((req, res) => {
   if (!req.file) throw new Bad('Choose a file');
@@ -178,7 +189,7 @@ site.patch('/admin/users/:id', route((req, res) => {
   }
   if (typeof suspended === 'boolean') {
     db.prepare('UPDATE users SET suspended = ? WHERE id = ?').run(suspended ? 1 : 0, u.id);
-    if (suspended) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
+    if (suspended) { db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id); dropClients(u.id); }
     log(req, `${suspended ? 'Blocked' : 'Unblocked'} ${u.email}`);
   }
   if (['creator', 'clipper'].includes(accountType)) db.prepare('UPDATE users SET account_type = ? WHERE id = ?').run(accountType, u.id);
@@ -202,9 +213,21 @@ site.post('/admin/notify', route((req, res) => {
     : ['creator', 'clipper'].includes(to) ? db.prepare('SELECT id FROM users WHERE suspended = 0 AND account_type = ?').all(to)
       : db.prepare('SELECT id FROM users WHERE email = ?').all(to);
   if (!rows.length) throw new Bad('Nobody matches that');
-  rows.forEach((u) => notify(u.id, message, link));
+  rows.forEach((u) => notify(u.id, message, link, true));
   log(req, `Sent a message to ${rows.length} ${rows.length === 1 ? 'person' : 'people'}: ${message.slice(0, 80)}`);
   res.json({ sent: rows.length });
 }));
+
+/* The first page people and search engines get, already with the name, icon and texts from the settings. */
+const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+export function dress(html, base) {
+  const s = getSettings();
+  const title = `${s.brand} | ${s.tagline || 'Get paid to clip videos'}`;
+  const about = s.description || 'Creators post campaigns. Clippers cut short clips, post them and get paid for the views.';
+  const tags = [['og:title', title], ['og:description', about], ['og:type', 'website'], ...(s.shareImage ? [['og:image', base + s.shareImage], ['twitter:card', 'summary_large_image']] : [])];
+  return html.replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
+    .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${esc(about)}" />\n    ${tags.map(([k, v]) => `<meta property="${k}" content="${esc(v)}" />`).join('\n    ')}`)
+    .replace(/<link rel="icon"[^>]*>/, (m) => (s.icon || s.logo ? `<link rel="icon" href="${esc(s.icon || s.logo)}" />` : m));
+}
 
 site.get('/admin/log', route((_req, res) => res.json({ items: db.prepare('SELECT id, who, action, created_at AS createdAt FROM admin_log ORDER BY id DESC LIMIT 60').all() })));

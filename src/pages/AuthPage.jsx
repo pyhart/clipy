@@ -9,6 +9,24 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 const STICKERS = [['tiktok', { left: '16%', top: '16%' }, 8], ['instagram', { left: '9%', top: '44%' }, -7], ['facebook', { left: '18%', top: '74%' }, 5], ['youtube', { right: '17%', top: '18%' }, -6], ['linkedin', { right: '9%', top: '46%' }, 8], ['pinterest', { right: '18%', top: '75%' }, -5]];
 
+/* The blue page with one white card. Log in, sign up and the password pages share it. */
+export function AuthFrame({ title, chip, onSubmit, children }) {
+  return (
+    <div className="auth-page">
+      {STICKERS.map(([icon, pos, r], i) => (
+        <motion.img key={icon} className="auth-st" style={pos} src={`/icons/social/${icon}.svg`} alt="" initial={{ opacity: 0, scale: 0.3, y: 40, rotate: 0 }} animate={{ opacity: 1, scale: 1, y: 0, rotate: r }} transition={{ duration: 0.7, delay: 0.1 + i * 0.05, ease: [0.22, 1, 0.36, 1] }} />
+      ))}
+      <h1 className="ck-rise">{title} <span className="ck-glass">{chip}</span></h1>
+      <div className="auth-frame ck-rise" style={{ '--d': '110ms' }}>
+        <form className="auth-card" onSubmit={onSubmit}>
+          <div className="row-between"><Link to="/"><Logo /></Link></div>
+          {children}
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export function AuthPage({ mode = 'login' }) {
   const isSignup = mode === 'signup';
   const navigate = useNavigate();
@@ -43,17 +61,7 @@ export function AuthPage({ mode = 'login' }) {
   };
 
   return (
-    <div className="auth-page">
-      {STICKERS.map(([icon, pos, r], i) => (
-        <motion.img key={icon} className="auth-st" style={pos} src={`/icons/social/${icon}.svg`} alt="" initial={{ opacity: 0, scale: 0.3, y: 40, rotate: 0 }} animate={{ opacity: 1, scale: 1, y: 0, rotate: r }} transition={{ duration: 0.7, delay: 0.1 + i * 0.05, ease: [0.22, 1, 0.36, 1] }} />
-      ))}
-      <h1 className="ck-rise">{creator ? 'Get more' : isSignup ? 'Get paid to' : 'Welcome'} <span className="ck-glass">{creator ? 'views.' : isSignup ? 'clip.' : 'back.'}</span></h1>
-      <div className="auth-frame ck-rise" style={{ '--d': '110ms' }}>
-      <form className="auth-card" onSubmit={onSubmit}>
-        <div className="row-between">
-          <Link to="/"><Logo /></Link>
-        </div>
-
+    <AuthFrame title={creator ? 'Get more' : isSignup ? 'Get paid to' : 'Welcome'} chip={creator ? 'views.' : isSignup ? 'clip.' : 'back.'} onSubmit={onSubmit}>
         {isSignup && !site.signups && <div className="auth-error" role="status">New accounts are closed right now.</div>}
         {error && <div className="auth-error" role="alert">{error}</div>}
 
@@ -100,7 +108,8 @@ export function AuthPage({ mode = 'login' }) {
               type="password"
               autoComplete={isSignup ? 'new-password' : 'current-password'}
               required
-              minLength={6}
+              minLength={isSignup ? 8 : undefined}
+              placeholder={isSignup ? 'At least 8 characters' : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -113,13 +122,11 @@ export function AuthPage({ mode = 'login' }) {
 
         <div className="auth-alt">
           {isSignup ? (
-            <>Already have an account? <Link to="/login">Log in</Link></>
+            <>{(site.terms || site.privacy) && <span className="auth-legal">By signing up you agree to our {site.terms && <Link to="/terms">terms</Link>}{site.terms && site.privacy && ' and '}{site.privacy && <Link to="/privacy">privacy rules</Link>}.</span>}Already have an account? <Link to="/login">Log in</Link></>
           ) : (
-            <>No account yet? <Link to="/signup">Start free</Link></>
+            <><Link to="/forgot">Forgot password?</Link><br />No account yet? <Link to="/signup">Start free</Link></>
           )}
         </div>
-      </form>
-      </div>
-    </div>
+    </AuthFrame>
   );
 }

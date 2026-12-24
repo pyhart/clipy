@@ -31,7 +31,7 @@ You choose one when you sign up. You can switch any time in **Settings**, and no
 | Finished clips | Watch, download or delete clips. Select many to get one ZIP file |
 | History | Every clip the editor made, with the error if one failed |
 | Folders | Keep videos for different creators apart |
-| Settings | Name, payment details, editor defaults and password |
+| Settings | Name, payment details, editor defaults, email, password, email notices and where you are logged in |
 
 ### What the clip status means
 
@@ -89,7 +89,7 @@ Three things can change the amount:
 | New campaign | The form to post a campaign |
 | Campaign | Pay, add more budget, edit, pause or end it, and review every clip |
 | Find campaigns | See what other creators pay |
-| Settings | Name and password |
+| Settings | Name, email, password, email notices and where you are logged in |
 
 ### Reviewing a clip
 
@@ -103,3 +103,10 @@ Three things can change the amount:
 - Clipy's fee is shown before you pay. It comes off your payment, and the rest goes to clippers.
 - When the budget is used up, no new clips are accepted. Add more to continue.
 - When a campaign ends, Clipy sends back the budget nobody earned. The fee is not sent back.
+
+## Your account
+
+- **Confirm your email.** Open the link we send after you sign up. You need this before you post a campaign, send a clip or ask for money.
+- **Forgot your password?** Press **Forgot password?** on the log in page. The link works for one hour.
+- **Logged in somewhere else?** Open **Settings** and press **Log out the others**.
+- **Need help?** Open the help center and write to us at the bottom of the page.

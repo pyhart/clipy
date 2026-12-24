@@ -62,7 +62,10 @@ Cloudflare serves the pages and forwards `/api` to your server from option 1 or 
 1. In Cloudflare, make a Pages project from the GitHub repository.
 2. Build command: `npm run build`. Output folder: `dist`.
 3. Add the variable `BACKEND_URL` with the HTTPS address of your server.
-4. Deploy. `functions/api/[[path]].js` does the forwarding.
+4. Add the variable `PROXY_SECRET` with a long random text, and put the same line in the `.env` file of your server. Without it all visitors look like one person and share the same limits.
+5. Deploy. `functions/api/[[path]].js` does the forwarding.
+
+The name, icon and texts from Admin settings appear when the page has loaded. Google and shared links see them right away only with options 1 and 2.
 
 Cloudflare limits the size of one upload on its plans, so large videos may fail this way. Options 1 and 2 have no such limit.
 
@@ -70,7 +73,17 @@ Cloudflare limits the size of one upload on its plans, so large videos may fail 
 
 Add the keys of Stripe, PayPal or Razorpay to `.env`, restart, and add the webhook address in the company's dashboard. The steps are in the [admin guide](ADMIN_GUIDE.md#online-payments).
 
+## Email
+
+Add the `SMTP_` lines and `MAIL_FROM` to `.env`. The steps are in the [admin guide](ADMIN_GUIDE.md#email).
+
+## Big attacks
+
+Clipy limits what one address can do. Against attacks from thousands of computers, put your domain behind Cloudflare (the free plan is enough to start) and let the firewall of the server accept web traffic only from [Cloudflare's addresses](https://www.cloudflare.com/ips/). With nginx, also set `real_ip_header CF-Connecting-IP` and one `set_real_ip_from` line for each of those addresses. Otherwise all visitors look like Cloudflare and share the same limits. With Caddy, use `trusted_proxies` in the same way.
+
 ## Backups
+
+A copy of the database is made every day in `backups` inside the data folder. The last 7 stay. To make one yourself:
 
 ```bash
 npm run admin -- backup

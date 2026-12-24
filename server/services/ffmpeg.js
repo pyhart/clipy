@@ -259,6 +259,8 @@ export function renderClip({ inputPath, outputPath, clip, hasAudio = true, onPro
       }
     }
 
+    // Phones save the place where a video was made inside the file. A clip must not carry that.
+    args.push('-map_metadata', '-1', '-map_chapters', '-1');
     args.push('-progress', 'pipe:1', '-nostats', outputPath);
 
     const proc = spawn(CONFIG.ffmpegPath, args, { windowsHide: true });

@@ -179,6 +179,8 @@ const FOOT = [
   ['Resources', [...RESOURCES.map((r) => [r.to, r.name]), ['/integrations', 'Integrations'], ['/compare', 'Compare'], ['/pricing', 'Pricing']]]
 ];
 
+export const SOCIAL = [['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X'], ['facebook', 'Facebook'], ['linkedin', 'LinkedIn']];
+
 export function PublicLayout({ children }) {
   const promo = running(site.banner) && Boolean(site.banner.text);
   return (
@@ -193,7 +195,9 @@ export function PublicLayout({ children }) {
               <div key={title}><h4>{title}</h4>{links.map(([to, name]) => <Link key={to} to={to}>{name}</Link>)}</div>
             ))}
           </div>
-          <div className="ck-foot-end"><Brand /><span>&copy; {new Date().getFullYear()} Clipy</span></div>
+          <div className="ck-foot-end"><Brand />
+            {SOCIAL.some(([k]) => site.social[k]) && <div className="ck-foot-social">{SOCIAL.filter(([k]) => site.social[k]).map(([k, label]) => <a key={k} href={site.social[k]} target="_blank" rel="noreferrer" aria-label={label}><img src={`/icons/social/${k}.svg`} alt="" /></a>)}</div>}
+            <nav className="ck-foot-legal" aria-label="More"><Link to="/help#ask">Contact</Link>{site.terms && <Link to="/terms">Terms</Link>}{site.privacy && <Link to="/privacy">Privacy</Link>}</nav><span>&copy; {new Date().getFullYear()} Clipy</span></div>
         </div>
         <div className="ck-word" aria-hidden="true" style={site.brand.length > 6 ? { fontSize: `${150 / site.brand.length}vw` } : undefined}>{site.brand.split('').map((c, i) => <span key={i} style={{ animationDelay: `${i * 0.18}s` }}>{c}</span>)}</div>
       </footer>

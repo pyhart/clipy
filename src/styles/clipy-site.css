@@ -79,6 +79,11 @@
 .ck-micro svg { fill: #fff; stroke: var(--hero); }
 .ck-pieces { position: absolute; inset: 0; pointer-events: none; }
 .ck-piece { position: absolute; top: var(--y); will-change: transform; }
+@keyframes ckDrift { to { transform: translateY(var(--drift)); } }
+@supports (animation-timeline: scroll()) { @media (prefers-reduced-motion: no-preference) {
+  .ck-piece, .ck-hero-mid { animation: ckDrift linear both; animation-timeline: scroll(root); animation-range: 0 900px; }
+  .ck-hero-mid { --drift: 44px; will-change: transform; }
+} }
 .ck-piece.ck-l { left: var(--x); }
 .ck-piece.ck-r { right: var(--x); }
 .ck-sticker img { width: var(--size); height: var(--size); object-fit: contain; }

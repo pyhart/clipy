@@ -106,7 +106,7 @@
 
 @media (min-width: 700px) {
   .hp-top { grid-template-columns: repeat(5, 1fr); } .hp-top a:last-child:nth-child(odd) { grid-column: auto; }
-  .hp-ask { grid-template-columns: 1fr auto; align-items: center; padding: 32px; }
+  .hp-ask { padding: 32px; } .hp-ask form { grid-template-columns: 1fr 1fr; }
   .tl-use, .wc-signs, .bl-two { grid-template-columns: 1fr 1fr; } .cp-links, .cs-moments, .cs-week { grid-template-columns: repeat(3, 1fr); }
   .cs-week li { flex-direction: column; align-items: flex-start; gap: 8px; } .cv-outs { grid-template-columns: repeat(3, 1fr); } .cv-outs > div { display: block; } .cv-outs > div > div { margin-bottom: 14px; }
   .ap-list a { grid-template-columns: 30px 140px 170px 1fr 20px; gap: 18px; } .ap-list span:nth-of-type(2), .ap-list svg { display: block; }
@@ -135,3 +135,8 @@
 /* Top bar styles picked in the admin panel */
 .ck-promo-plain { background: linear-gradient(180deg, #1d6fe0, #0a55bd); } .ck-promo-plain .ck-claim { color: #0a4ea8; } .ck-promo-snow { background: linear-gradient(180deg, #0d3f86, #1a62bd); } .ck-promo-snow .ck-claim { color: #0a4ea8; }
 .ck-promo-party { background: linear-gradient(90deg, #6d2fd1, #c02f86); } .ck-promo-party .ck-claim { color: #7a2594; } .ck-conf i { position: absolute; top: -8px; width: 7px; height: 11px; border-radius: 2px; background: #ffd34d; animation: ckSnow 6s linear infinite; } .ck-conf i:nth-child(3n) { background: #7fe3ff; } .ck-conf i:nth-child(3n+1) { background: #ff9ec7; }
+.hp-ask { scroll-margin-top: 120px; } .hp-ask form { position: relative; display: grid; gap: 16px; } .hp-ask form > .auth-error, .hp-wide, .hp-send { grid-column: 1 / -1; } .hp-ask .field label { color: var(--ink2); } .hp-ask .input, .hp-ask .textarea { background: #fff; }
+.hp-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; } .hp-send { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; } .hp-send a { font-weight: 600; color: #006fe6; overflow-wrap: anywhere; }
+.lg { max-width: 780px; padding-block: 30px 90px; } .lg h2 { margin: 34px 0 10px; font-size: 25px; color: var(--ink2); } .lg p { margin: 0 0 14px; font-size: 17px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+.ck-foot-end { flex-wrap: wrap; gap: 14px 24px; } .ck-foot-social { display: flex; gap: 10px; } .ck-foot-social img { display: block; width: 26px; height: 26px; } .ck-foot-legal { display: flex; gap: 20px; margin-left: auto; } .ck-foot-legal a { color: #5d6671; padding: 6px 0; }
+.auth-text { margin: 0; font-size: 16px; line-height: 1.6; } .auth-text a { font-weight: 700; color: var(--link); overflow-wrap: anywhere; } .auth-alt { line-height: 2; } .auth-legal { display: block; margin-bottom: 8px; font-size: 14px; line-height: 1.5; }

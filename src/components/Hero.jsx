@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'framer-motion';
+import React, { useEffect } from 'react';
+import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ShineButton } from './Motion.jsx';
@@ -25,35 +25,32 @@ const CARDS = [
   { label: 'To start', value: '$0', note: 'free for clippers', side: 'r', x: '-1.5%', y: 474, r: 9, line: 'M0 32 C40 34 80 22 120 26 S170 18 200 14' }
 ];
 
-function Piece({ p, i, nx, ny, scrollY, children, className }) {
+/* The move while scrolling is plain CSS (ckDrift). The browser runs it together with the scroll itself, so nothing shakes on phones. */
+function Piece({ p, i, nx, ny, children, className }) {
   const x = useTransform(nx, (v) => v * (p.depth || 16));
   const y = useTransform(ny, (v) => v * (p.depth || 16) * 0.8);
-  const drift = useTransform(scrollY, [0, 1], [0, i % 2 ? -110 : -56]);
-  const vars = { '--x': p.x, '--y': `${p.y}px`, '--mx': p.mx, '--my': `${p.my}px`, '--size': `${p.size}px` };
+  const vars = { '--x': p.x, '--y': `${p.y}px`, '--mx': p.mx, '--my': `${p.my}px`, '--size': `${p.size}px`, '--drift': i % 2 ? '-110px' : '-56px' };
   return (
-    <motion.div className={`ck-piece ck-${p.side} ${className}`} style={{ ...vars, y: drift }}>
+    <div className={`ck-piece ck-${p.side} ${className}`} style={vars}>
       <motion.div style={{ x, y }}>
         <motion.div
           initial={{ opacity: 0, scale: 0.25, x: p.side === 'l' ? 180 : -180, y: 60, rotate: 0 }}
           animate={{ opacity: 1, scale: 1, x: 0, y: 0, rotate: p.r }}
-          transition={{ duration: 0.8, delay: 0.12 + i * 0.045, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.6, delay: 0.05 + i * 0.02, ease: [0.22, 1, 0.36, 1] }}
         >
           {children}
         </motion.div>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }
 
 export function Hero({ line1, line2, chip, cta = 'Start earning' }) {
   const { user } = useAuth();
-  const ref = useRef(null);
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const nx = useSpring(rawX, { stiffness: 120, damping: 20, mass: 0.5 });
   const ny = useSpring(rawY, { stiffness: 120, damping: 20, mass: 0.5 });
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
-  const midY = useTransform(scrollYProgress, [0, 1], [0, 44]);
 
   /* Phones have no cursor, so tilting the device moves the icons instead. */
   useEffect(() => {
@@ -77,10 +74,10 @@ export function Hero({ line1, line2, chip, cta = 'Start earning' }) {
   const onLeave = () => { rawX.set(0); rawY.set(0); };
 
   return (
-    <section ref={ref} className="ck-hero" onPointerMove={onMove} onPointerLeave={onLeave}>
+    <section className="ck-hero" onPointerMove={onMove} onPointerLeave={onLeave}>
       <div className="ck-pieces" aria-hidden="true">
         {CARDS.map((c, i) => (
-          <Piece key={c.label} p={c} i={i} nx={nx} ny={ny} scrollY={scrollYProgress} className="ck-stat">
+          <Piece key={c.label} p={c} i={i} nx={nx} ny={ny} className="ck-stat">
             <div className="ck-stat-in">
               <small>{c.label}</small><b>{c.value}</b><small>{c.note}</small>
               <svg viewBox="0 0 200 44" preserveAspectRatio="none"><path d={c.line} /></svg>
@@ -88,13 +85,13 @@ export function Hero({ line1, line2, chip, cta = 'Start earning' }) {
           </Piece>
         ))}
         {PIECES.map((p, i) => (
-          <Piece key={p.icon} p={p} i={i} nx={nx} ny={ny} scrollY={scrollYProgress} className="ck-sticker">
+          <Piece key={p.icon} p={p} i={i} nx={nx} ny={ny} className="ck-sticker">
             <img src={`/icons/social/${p.icon}.svg`} alt="" />
           </Piece>
         ))}
       </div>
 
-      <motion.div className="ck-hero-mid" style={{ y: midY }}>
+      <div className="ck-hero-mid">
         <h1>
           <span className="ck-rise" style={{ '--d': '60ms' }}>{line1}</span>
           <span className="ck-rise" style={{ '--d': '130ms' }}>{line2} <span className="ck-glass">{chip}</span></span>
@@ -107,7 +104,7 @@ export function Hero({ line1, line2, chip, cta = 'Start earning' }) {
           <span><CircleCheck size={20} />Free for clippers</span>
           <span><CircleCheck size={20} />Creators set the budget</span>
         </div>
-      </motion.div>
+      </div>
     </section>
   );
 }
