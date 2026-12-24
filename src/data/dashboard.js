@@ -40,7 +40,7 @@ export const PAGES = [
   { to: '/app/history', title: 'History', tab: 'History', Icon: Clock, for: clips },
   { to: '/app/workspaces', title: 'Folders', tab: 'Folders', Icon: FolderKanban, for: clips },
   { to: S, title: 'Settings', Icon: Settings },
-  { to: `${A}/settings/brand`, title: 'Name and domain', Icon: Image, up: S, for: admin },
+  { to: `${A}/settings/brand`, title: 'Site name and logo', Icon: Image, up: S, for: admin },
   { to: `${A}/settings/contact`, title: 'Support and sign ups', Icon: AtSign, up: S, for: admin },
   { to: `${A}/settings/home`, title: 'Home page example', Icon: Megaphone, up: S, for: admin },
   { to: `${A}/settings/email`, title: 'Email', Icon: Mail, up: S, for: admin },
