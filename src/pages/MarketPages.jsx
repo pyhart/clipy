@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Copy, CreditCard, ExternalLink, Image as ImageIcon, Megaphone, Paperclip, Plus, Search, Wallet, X } from 'lucide-react';
 import { apiRequest, uploadAsset } from '../lib/api.js';
-import { formatDate, money, views } from '../lib/format.js';
+import { formatDate, money, timeAgo, views } from '../lib/format.js';
 import { PLATFORMS, platform } from '../data/site.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { Pair } from '../components/Tiles.jsx';
+import { Avatar } from '../components/Avatar.jsx';
 import { site } from '../editable/site.js';
 
 const CATEGORIES = ['Podcast', 'Gaming', 'Music', 'Business', 'Comedy', 'Sports', 'Education', 'Other'];
@@ -38,11 +39,11 @@ export function CampaignCard({ c, to, cta }) {
   const own = c.mine || c.due !== undefined;
   return (
     <Link className="mk-card" to={to || `/app/campaigns/${c.id}`}>
-      <div className="mk-card-top"><span className="mk-cat">{c.category}</span>{own ? <State s={c.status} words={CAMPAIGN_STATE} /> : <Apps list={c.platforms} />}</div>
       {c.image && <img className="mk-card-img" src={c.image} alt="" loading="lazy" />}
+      <div className="mk-card-top"><span className="mk-cat">{c.category}</span>{own ? <State s={c.status} words={CAMPAIGN_STATE} /> : <Apps list={c.platforms} />}</div>
+      {!c.mine && <div className="mk-by"><Avatar name={c.creator} src={c.creatorAvatar} color={c.creatorColor} size={28} /><span className="mk-by-who"><b>{c.creator}</b>{c.createdAt && <small>{timeAgo(c.createdAt)}</small>}</span></div>}
       <h3>{c.title}</h3>
-      {!c.mine && <small>By {c.creator}</small>}
-      <p><b>{money(c.rate)}</b> per 1,000 views</p>
+      <p className="mk-rate"><b>{money(c.rate)}</b> per 1,000 views</p>
       <Budget c={c} />
       <strong>{own && c.status === 'unpaid' ? (c.mine ? 'Pay to open it' : 'Open') : own && c.pending ? `${c.pending} to review` : cta || 'View campaign'} <ArrowRight size={16} /></strong>
     </Link>
@@ -354,7 +355,7 @@ export function CampaignPage() {
       <Pair><section className="panel mk-head">
         <div className="mk-card-top"><span className="mk-cat">{c.category}</span>{review ? <State s={c.status} words={CAMPAIGN_STATE} /> : <Apps list={c.platforms} />}</div>
         <h2>{c.title}</h2>
-        <small>By {c.creator}</small>
+        <div className="mk-by"><Avatar name={c.creator} src={c.creatorAvatar} color={c.creatorColor} size={34} /><span className="mk-by-who"><b>{c.creator}</b>{c.createdAt && <small>{timeAgo(c.createdAt)}</small>}</span></div>
         {c.image && <img className="mk-cover-img" src={c.image} alt="" loading="lazy" />}
         <Budget c={c} />
         <div className="mk-head-act">

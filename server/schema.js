@@ -13,6 +13,7 @@ export const setup = (db) => db.tx(async () => {
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user',
     avatar_color TEXT NOT NULL DEFAULT '#13294b',
+    avatar TEXT NOT NULL DEFAULT '',
     default_aspect TEXT NOT NULL DEFAULT 'original',
     default_quality TEXT NOT NULL DEFAULT 'high',
     default_format TEXT NOT NULL DEFAULT 'mp4',
@@ -146,6 +147,7 @@ export const setup = (db) => db.tx(async () => {
   if (!userColumns.includes('suspended')) await db.exec('ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0');
   if (!userColumns.includes('verified')) await db.exec('ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0');
   if (!userColumns.includes('email_notices')) await db.exec('ALTER TABLE users ADD COLUMN email_notices INTEGER NOT NULL DEFAULT 1');
+  if (!userColumns.includes('avatar')) await db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
   for (const [name, type] of [['totp_secret', "TEXT NOT NULL DEFAULT ''"], ['totp_new', "TEXT NOT NULL DEFAULT ''"], ['totp_step', 'INTEGER NOT NULL DEFAULT 0']]) if (!userColumns.includes(name)) await db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
   const sessionColumns = await db.columns('sessions');
   if (!sessionColumns.includes('agent')) await db.exec("ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT ''");

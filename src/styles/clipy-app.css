@@ -183,3 +183,21 @@
 .mk-files li button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #5d6671); cursor: pointer; }
 .mk-files li button:hover { background: #fde7e9; color: #c02736; }
 .mk-files-view { margin-top: 16px; }
+
+/* Profile pictures (reusable avatar) */
+.av { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; color: #fff; font-weight: 700; font-size: 13px; letter-spacing: .02em; background: #13294b; }
+img.av { object-fit: cover; }
+
+/* Who made a campaign: picture, name and how long ago */
+.mk-by { display: flex; align-items: center; gap: 9px; }
+.mk-by-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.mk-by-who b { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-by-who small { color: var(--muted, #5d6671); font-size: 12px; }
+.mk-rate b { font-size: 17px; }
+
+/* Change your profile picture in settings */
+.set-photo { display: flex; align-items: center; gap: 16px; }
+.set-photo-ring { position: relative; display: inline-flex; }
+.set-photo-cam { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--link, #006fe6); color: #fff; border: 2px solid var(--panel, #fff); cursor: pointer; }
+.link-btn { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted, #5d6671); font-size: 13px; text-decoration: underline; cursor: pointer; }
+.link-btn:hover { color: #c02736; }

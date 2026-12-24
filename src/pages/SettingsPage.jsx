@@ -1,11 +1,12 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { LogOut } from 'lucide-react';
-import { apiRequest } from '../lib/api.js';
+import { Camera, LogOut } from 'lucide-react';
+import { apiRequest, uploadAsset } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { site } from '../editable/site.js';
 import { formatDate } from '../lib/format.js';
 import { useApi } from './MarketPages.jsx';
+import { Avatar } from '../components/Avatar.jsx';
 import { Group, Pair, Tiles } from '../components/Tiles.jsx';
 import { TwoStep } from '../components/TwoStep.jsx';
 import { useForm } from './AccountPages.jsx';
@@ -78,6 +79,31 @@ export function SettingsPage() {
 const Pick = ({ id, label, options, start }) => <div className="field"><label htmlFor={id}>{label}</label><select id={id} name={id} className="select" defaultValue={start}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></div>;
 const values = (e) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)); };
 
+/* Upload or remove the profile picture. It saves on its own, like the email switch. */
+function PhotoPick({ user, save, busy }) {
+  const { push } = useToast();
+  const [up, setUp] = useState(false);
+  const pick = async (e) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    setUp(true);
+    try { await save({ avatar: (await uploadAsset(file)).url }, 'Picture saved'); } catch (err) { push(err.message, 'error'); }
+    setUp(false);
+  };
+  return (
+    <div className="set-photo">
+      <span className="set-photo-ring">
+        <Avatar name={user.name} src={user.avatar} color={user.avatarColor} size={72} />
+        <label className="set-photo-cam" title="Change picture"><Camera size={15} /><input type="file" accept="image/*" hidden onChange={pick} disabled={up || busy} /></label>
+      </span>
+      <div className="stack" style={{ gap: 6 }}>
+        <label className="btn btn-secondary btn-sm">{up ? 'Uploading...' : user.avatar ? 'Change picture' : 'Upload a picture'}<input type="file" accept="image/*" hidden onChange={pick} disabled={up || busy} /></label>
+        {user.avatar && <button type="button" className="link-btn" onClick={() => save({ avatar: '' }, 'Picture removed')} disabled={busy}>Remove</button>}
+      </div>
+    </div>
+  );
+}
+
 export function ProfilePage() {
   const { user, save, busy } = useProfile();
   const editor = user.role === 'admin' || user.accountType === 'clipper';
@@ -86,6 +112,7 @@ export function ProfilePage() {
       <form className="panel" onSubmit={(e) => save(values(e))}>
         <div className="panel-head"><h2>You</h2></div>
         <div className="panel-body stack" style={{ gap: 16 }}>
+          <PhotoPick user={user} save={save} busy={busy} />
           <div className="field"><label htmlFor="name">Name</label><input id="name" name="name" className="input" required maxLength={80} autoComplete="name" defaultValue={user.name} /></div>
           <Pick id="accountType" label={`I use ${site.brand} to`} start={user.accountType} options={[['clipper', 'Earn by clipping'], ['creator', 'Get my videos clipped']]} />
           {site.mail && <label className="bo-toggle"><input type="checkbox" role="switch" checked={user.emailNotices ?? true} disabled={busy} onChange={(e) => save({ emailNotices: e.target.checked })} /><i />Email me about my clips, campaigns and money</label>}

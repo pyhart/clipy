@@ -322,13 +322,17 @@ app.patch('/api/auth/profile', requireAuth, async (req, res) => {
 
   const emailNotices = typeof req.body?.emailNotices === 'boolean' ? req.body.emailNotices : req.auth.user.emailNotices;
 
+  // A profile picture is an address from /api/uploads, or blank to remove it. Anything else is ignored.
+  const okAvatar = (v) => v === '' || /^\/api\/site\/files\/file_[0-9a-f]+\.\w+$/.test(v);
+  const avatar = req.body?.avatar !== undefined && okAvatar(String(req.body.avatar)) ? String(req.body.avatar) : req.auth.user.avatar;
+
   if (!name) return res.status(400).json({ error: 'Name cannot be empty' });
   const now = Date.now();
   await db.prepare(`
     UPDATE users
-    SET name = ?, default_aspect = ?, default_quality = ?, default_format = ?, account_type = ?, payout_note = ?, email_notices = ?, updated_at = ?
+    SET name = ?, default_aspect = ?, default_quality = ?, default_format = ?, account_type = ?, payout_note = ?, email_notices = ?, avatar = ?, updated_at = ?
     WHERE id = ?
-  `).run(name, aspect, quality, format, accountType, payoutNote, emailNotices ? 1 : 0, now, req.auth.user.id);
+  `).run(name, aspect, quality, format, accountType, payoutNote, emailNotices ? 1 : 0, avatar, now, req.auth.user.id);
   if (payoutNote !== req.auth.user.payoutNote && req.auth.user.payoutNote) warn(req.auth.user, 'Your payment details were changed');
 
   const user = sanitizeUser(await db.prepare('SELECT * FROM users WHERE id = ?').get(req.auth.user.id));

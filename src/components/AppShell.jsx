@@ -6,6 +6,7 @@ import { ArrowLeft, Check, ChevronDown, LogOut, Menu, Plus, Search, X } from 'lu
 import { EDITOR, NAVS, PAGES } from '../data/dashboard.js';
 import { Bell } from './Bell.jsx';
 import { Logo } from './Logo.jsx';
+import { Avatar } from './Avatar.jsx';
 import { useTitle } from './PageKit.jsx';
 import { ThemeButton } from './ThemeButton.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -132,7 +133,7 @@ export function AppShell() {
         </nav>
 
         <div className="app-me">
-          <span className="nx-rev-av" style={{ background: user?.avatarColor || '#13294b' }}>{(user?.name || 'U').slice(0, 2).toUpperCase()}</span>
+          <Avatar name={user?.name} src={user?.avatar} color={user?.avatarColor} size={40} className="nx-rev-av" />
           <div><b>{user?.name}</b><small>{user?.email}</small></div>
           <button type="button" className="btn btn-ghost btn-icon" aria-label="Sign out" title="Sign out" onClick={handleLogout}><LogOut size={18} strokeWidth={1.85} /></button>
         </div>

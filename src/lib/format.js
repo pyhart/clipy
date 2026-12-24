@@ -36,6 +36,19 @@ export function formatDate(ts) {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+export function timeAgo(ts) {
+  if (!ts) return '';
+  const s = Math.max(0, Math.round((Date.now() - new Date(ts).getTime()) / 1000));
+  if (s < 60) return 'just now';
+  const steps = [['m', 60], ['h', 24], ['d', 7], ['w', 4.345], ['mo', 12], ['y', Infinity]];
+  let n = s / 60;
+  for (const [unit, size] of steps) {
+    if (n < size) return `${Math.floor(n)}${unit} ago`;
+    n /= size;
+  }
+  return '';
+}
+
 export function stateLabelText(status) {
   switch (status) {
     case 'queued': return 'Waiting';

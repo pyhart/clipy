@@ -108,6 +108,13 @@ try {
   const seen = (await call(creator, 'GET', `/campaigns/${withFiles.id}`)).campaign;
   assert.equal(seen.image, pic.url, 'the picture comes back when the campaign is loaded');
 
+  /* Profile picture: saves, ignores a made-up address, can be removed, and shows on the creator's campaign. */
+  assert.equal((await call(creator, 'PATCH', '/auth/profile', { name: 'Maker', avatar: pic.url })).user.avatar, pic.url, 'the profile picture is saved');
+  assert.equal((await call(creator, 'PATCH', '/auth/profile', { name: 'Maker', avatar: 'https://evil.test/x.png' })).user.avatar, pic.url, 'a made-up picture address is ignored');
+  assert.equal(seen.creator, 'maker', 'the campaign names its creator');
+  assert.equal((await call(creator, 'GET', `/campaigns/${withFiles.id}`)).campaign.creatorAvatar, pic.url, 'the creator picture shows on the campaign');
+  assert.equal((await call(creator, 'PATCH', '/auth/profile', { name: 'Maker', avatar: '' })).user.avatar, '', 'the picture can be removed');
+
   console.log('Secret and upload checks passed');
 } catch (err) {
   console.error(err);

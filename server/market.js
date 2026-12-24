@@ -34,7 +34,7 @@ const link = (v) => {
 };
 
 const CAMPAIGN = `
-  SELECT c.*, u.name AS owner_name,
+  SELECT c.*, u.name AS owner_name, u.avatar AS owner_avatar, u.avatar_color AS owner_color,
     (SELECT COALESCE(SUM(amount_cents), 0) FROM submissions s WHERE s.campaign_id = c.id AND s.status = 'approved') AS spent_cents,
     (SELECT COALESCE(SUM(views), 0) FROM submissions s WHERE s.campaign_id = c.id AND s.status = 'approved') AS views,
     (SELECT COUNT(*) FROM submissions s WHERE s.campaign_id = c.id) AS clips,
@@ -51,7 +51,7 @@ const showCampaign = (c, userId, admin) => ({
   id: c.id, title: c.title, brief: c.brief, sourceUrl: c.source_url, category: c.category, platforms: JSON.parse(c.platforms_json),
   rate: c.rate_cents / 100, budget: c.budget_cents / 100, spent: c.spent_cents / 100, maxPayout: c.max_payout_cents / 100, minViews: c.min_views,
   image: c.image || '', files: JSON.parse(c.files_json || '[]'),
-  status: c.status, creator: c.owner_name, clips: c.clips, views: c.views, pending: c.pending, mine: c.owner_id === userId, createdAt: c.created_at,
+  status: c.status, creator: c.owner_name, creatorAvatar: c.owner_avatar || '', creatorColor: c.owner_color || '#13294b', clips: c.clips, views: c.views, pending: c.pending, mine: c.owner_id === userId, createdAt: c.created_at,
   /* The fee is locked when the payment is created, so a later change never surprises a creator. */
   ...((admin || c.owner_id === userId) && { due: c.due_id ? { amount: c.due_cents / 100, feePercent: c.due_fee, fee: feeOf(c.due_cents, c.due_fee) / 100, code: codeOf(c.due_id) } : null })
 });

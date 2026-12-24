@@ -69,6 +69,7 @@ export function sanitizeUser(row) {
     emailNotices: Boolean(row.email_notices),
     twoStep: Boolean(row.totp_secret),
     avatarColor: row.avatar_color,
+    avatar: row.avatar || '',
     defaultAspect: row.default_aspect,
     defaultQuality: row.default_quality,
     defaultFormat: row.default_format,
