@@ -1,7 +1,7 @@
 import { keyOf } from './keys.js';
 
 /* All tables, for both kinds of database. Tables that point to another one come after it, so rows can be copied in this order. */
-export const TABLES = ['users', 'sessions', 'workspaces', 'workspace_members', 'sources', 'clips', 'render_jobs', 'integrations', 'auth_links', 'backup_codes', 'support', 'settings', 'site_edits', 'admin_log', 'notifications', 'campaigns', 'submissions', 'deposits', 'payouts'];
+export const TABLES = ['users', 'sessions', 'workspaces', 'workspace_members', 'sources', 'clips', 'render_jobs', 'integrations', 'auth_links', 'backup_codes', 'support', 'settings', 'secrets', 'site_edits', 'admin_log', 'notifications', 'campaigns', 'submissions', 'deposits', 'payouts'];
 
 /* Makes what is missing and leaves the rest alone. Two servers that start together wait for each other here. */
 export const setup = (db) => db.tx(async () => {
@@ -160,6 +160,7 @@ export const setup = (db) => db.tx(async () => {
 
   await db.exec(`
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS secrets (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS site_edits (kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, key));
   CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY, who TEXT NOT NULL, action TEXT NOT NULL, created_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS notifications (
@@ -186,6 +187,8 @@ export const setup = (db) => db.tx(async () => {
     budget_cents INTEGER NOT NULL,
     max_payout_cents INTEGER NOT NULL DEFAULT 0,
     min_views INTEGER NOT NULL DEFAULT 0,
+    image TEXT NOT NULL DEFAULT '',
+    files_json TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'unpaid',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
@@ -234,6 +237,11 @@ export const setup = (db) => db.tx(async () => {
   CREATE INDEX IF NOT EXISTS idx_submissions_campaign ON submissions(campaign_id, status);
   CREATE INDEX IF NOT EXISTS idx_submissions_user ON submissions(user_id, created_at DESC);
   `);
+
+  /* Older databases had no cover image or files on a campaign. */
+  const campaignColumns = await db.columns('campaigns');
+  if (!campaignColumns.includes('image')) await db.exec("ALTER TABLE campaigns ADD COLUMN image TEXT NOT NULL DEFAULT ''");
+  if (!campaignColumns.includes('files_json')) await db.exec("ALTER TABLE campaigns ADD COLUMN files_json TEXT NOT NULL DEFAULT '[]'");
 
   /* Supabase also offers tables through a public web address. This closes that door. Clipy owns the tables, so nothing changes for it. */
   if (db.kind === 'postgres') {

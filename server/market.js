@@ -2,7 +2,7 @@ import express from 'express';
 import { requireAuth } from './auth.js';
 import { db, newId } from './db.js';
 import { mailReady } from './mail.js';
-import { capturePaypal, gatewayStatus, openGateways, readWebhook, startCheckout } from './gateways.js';
+import { capturePaypal, gatewayStatus, openGateways, readWebhook, removeGateway, saveGateway, startCheckout } from './gateways.js';
 import { Bad, getSettings, isAdmin, log, notify, notifyAdmins, requireAdmin, money as route, outside, text } from './settings.js';
 
 /* The marketplace. Creators pay Clipy first, then the campaign opens. Approved clips add to the clipper's balance and Clipy pays it out.
@@ -15,6 +15,7 @@ const HOSTS = {
 };
 export const CATEGORIES = ['Podcast', 'Gaming', 'Music', 'Business', 'Comedy', 'Sports', 'Education', 'Other'];
 
+const asset = (v) => { const u = text(v, 300); if (!u || /^\/api\/site\/files\/file_[0-9a-f]+\.\w+$/.test(u)) return u; throw new Bad('Upload the file first'); };
 const cents = (v, label, min, max) => {
   const n = Math.round(Number(v) * 100);
   if (!Number.isFinite(n) || n < min * 100 || n > max * 100) throw new Bad(`${label} must be between $${min} and $${max.toLocaleString('en-US')}`);
@@ -49,6 +50,7 @@ const feeOf = (amount, percent) => Math.round((amount * percent) / 100);
 const showCampaign = (c, userId, admin) => ({
   id: c.id, title: c.title, brief: c.brief, sourceUrl: c.source_url, category: c.category, platforms: JSON.parse(c.platforms_json),
   rate: c.rate_cents / 100, budget: c.budget_cents / 100, spent: c.spent_cents / 100, maxPayout: c.max_payout_cents / 100, minViews: c.min_views,
+  image: c.image || '', files: JSON.parse(c.files_json || '[]'),
   status: c.status, creator: c.owner_name, clips: c.clips, views: c.views, pending: c.pending, mine: c.owner_id === userId, createdAt: c.created_at,
   /* The fee is locked when the payment is created, so a later change never surprises a creator. */
   ...((admin || c.owner_id === userId) && { due: c.due_id ? { amount: c.due_cents / 100, feePercent: c.due_fee, fee: feeOf(c.due_cents, c.due_fee) / 100, code: codeOf(c.due_id) } : null })
@@ -62,7 +64,7 @@ const showPayout = (p) => ({ id: p.id, amount: p.amount_cents / 100, payTo: p.pa
 
 function readCampaign(body, old) {
   const has = (k) => !old || body[k] !== undefined;
-  const c = old ? { ...old } : { max_payout_cents: 0, min_views: 0, budget_cents: 0 };
+  const c = old ? { ...old } : { max_payout_cents: 0, min_views: 0, budget_cents: 0, image: '', files_json: '[]' };
   if (has('title')) c.title = text(body.title, 90) || (() => { throw new Bad('Give the campaign a title'); })();
   if (has('brief')) c.brief = text(body.brief, 3000) || (() => { throw new Bad('Tell clippers what you want'); })();
   if (has('sourceUrl')) c.source_url = link(body.sourceUrl).href;
@@ -75,6 +77,8 @@ function readCampaign(body, old) {
   if (has('rate')) c.rate_cents = cents(body.rate, 'Pay per 1,000 views', 0.1, 1000);
   if (body.maxPayout !== undefined) c.max_payout_cents = Number(body.maxPayout) ? cents(body.maxPayout, 'Most one clip can earn', 1, 1000000) : 0;
   if (body.minViews !== undefined) c.min_views = count(body.minViews || 0, 'Fewest views to get paid');
+  if (has('image')) c.image = asset(body.image);
+  if (has('files')) c.files_json = JSON.stringify((Array.isArray(body.files) ? body.files : []).slice(0, 8).map((x) => ({ name: text(x?.name, 80) || 'File', url: asset(x?.url) })).filter((x) => x.url));
   if (old && body.status !== undefined) {
     if (!['active', 'paused', 'ended'].includes(body.status)) throw new Bad('Unknown status');
     if (!c.budget_cents) throw new Bad('Pay for the campaign first');
@@ -116,8 +120,8 @@ market.post('/campaigns', requireAuth, confirmed, route(async (req, res) => {
   const id = newId('cmp');
   const now = Date.now();
   await db.tx(async () => {
-    await db.prepare(`INSERT INTO campaigns (id, owner_id, title, brief, source_url, category, platforms_json, rate_cents, budget_cents, max_payout_cents, min_views, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?)`).run(id, req.auth.user.id, c.title, c.brief, c.source_url, c.category, c.platforms_json, c.rate_cents, c.budget_cents, c.max_payout_cents, c.min_views, now, now);
+    await db.prepare(`INSERT INTO campaigns (id, owner_id, title, brief, source_url, category, platforms_json, rate_cents, budget_cents, max_payout_cents, min_views, image, files_json, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?)`).run(id, req.auth.user.id, c.title, c.brief, c.source_url, c.category, c.platforms_json, c.rate_cents, c.budget_cents, c.max_payout_cents, c.min_views, c.image, c.files_json, now, now);
     await addDeposit(id, amount);
   });
   await notifyAdmins(`New campaign to be paid: ${c.title}`, '/app/admin/money/payments');
@@ -134,7 +138,7 @@ market.get('/campaigns/:id', requireAuth, route(async (req, res) => {
   const subs = await db.prepare(`SELECT s.*, u.name AS clipper FROM submissions s JOIN users u ON u.id = s.user_id
     WHERE s.campaign_id = ? AND (? = 1 OR s.user_id = ?) ORDER BY s.status = 'pending' DESC, s.created_at DESC`).all(c.id, review ? 1 : 0, me);
   if (!review && c.status !== 'active' && !subs.length) throw new Bad('Campaign not found', 404);
-  res.json({ campaign: showCampaign(c, me, isAdmin(req)), submissions: subs.map(showSubmission), review, ...(review && { payMethods: (await getSettings()).payMethods, gateways: openGateways() }) });
+  res.json({ campaign: showCampaign(c, me, isAdmin(req)), submissions: subs.map(showSubmission), review, ...(review && { payMethods: (await getSettings()).payMethods, gateways: await openGateways() }) });
 }));
 
 /* Add money, or change the amount of a payment that has not arrived yet. */
@@ -207,8 +211,8 @@ market.patch('/campaigns/:id', requireAuth, route(async (req, res) => {
   if (old.clips && (c.rate_cents < old.rate_cents || c.min_views > old.min_views || (c.max_payout_cents && (!old.max_payout_cents || c.max_payout_cents < old.max_payout_cents)))) {
     throw new Bad('Clippers already sent clips, so you can only make the pay better');
   }
-  await db.prepare(`UPDATE campaigns SET title = ?, brief = ?, source_url = ?, category = ?, platforms_json = ?, rate_cents = ?, max_payout_cents = ?, min_views = ?, status = ?, updated_at = ? WHERE id = ?`)
-    .run(c.title, c.brief, c.source_url, c.category, c.platforms_json, c.rate_cents, c.max_payout_cents, c.min_views, c.status, Date.now(), old.id);
+  await db.prepare(`UPDATE campaigns SET title = ?, brief = ?, source_url = ?, category = ?, platforms_json = ?, rate_cents = ?, max_payout_cents = ?, min_views = ?, image = ?, files_json = ?, status = ?, updated_at = ? WHERE id = ?`)
+    .run(c.title, c.brief, c.source_url, c.category, c.platforms_json, c.rate_cents, c.max_payout_cents, c.min_views, c.image, c.files_json, c.status, Date.now(), old.id);
   if (old.owner_id !== req.auth.user.id) {
     await log(req, `Changed the campaign ${old.title}${c.status !== old.status ? `, now ${c.status}` : ''}`);
     await notify(old.owner_id, `An admin changed your campaign ${c.title}`, `/app/campaigns/${old.id}`);
@@ -324,8 +328,8 @@ market.get('/admin/money', requireAdmin, route(async (req, res) => {
   const earned = await one("SELECT COALESCE(SUM(amount_cents), 0) AS n FROM submissions WHERE status = 'approved'");
   const cents2 = (n) => Math.round(n * 100) / 100;
   res.json({
-    ready: (await getSettings()).payMethods.length > 0 || openGateways().length > 0,
-    gateways: gatewayStatus(),
+    ready: (await getSettings()).payMethods.length > 0 || (await openGateways()).length > 0,
+    gateways: await gatewayStatus(),
     weeks: await weekly(),
     totals: { received, fees, refunded, paidOut, holding: cents2(received - fees - refunded - paidOut), owed: cents2(earned - paidOut) },
     deposits: (await db.prepare(`SELECT d.*, c.title, u.name, u.email FROM deposits d JOIN campaigns c ON c.id = d.campaign_id JOIN users u ON u.id = c.owner_id WHERE d.status = 'pending' ORDER BY d.created_at`).all())
@@ -340,6 +344,18 @@ market.get('/admin/money', requireAdmin, route(async (req, res) => {
       UNION ALL SELECT 'payout', p.amount_cents, 0, p.status, p.reference, p.updated_at, u.name FROM payouts p JOIN users u ON u.id = p.user_id WHERE p.status != 'requested' ORDER BY 6 DESC LIMIT 100`).all())
       .map((h) => ({ kind: h.kind, amount: h.amount_cents / 100, fee: h.fee_cents / 100, status: h.status, reference: h.reference, at: h.updated_at, name: h.name }))
   });
+}));
+
+/* The admin adds or changes the keys for a way to pay. The keys are locked before the database and never sent back. */
+market.put('/admin/gateways/:id', requireAdmin, route(async (req, res) => {
+  const name = await saveGateway(req.params.id, req.body || {});
+  await log(req, `Changed the ${name} payment keys`);
+  res.json({ ok: true });
+}));
+market.delete('/admin/gateways/:id', requireAdmin, route(async (req, res) => {
+  const name = await removeGateway(req.params.id);
+  await log(req, `Disconnected ${name} payments`);
+  res.json({ ok: true });
 }));
 
 market.post('/admin/deposits/:id', requireAdmin, route(async (req, res) => {

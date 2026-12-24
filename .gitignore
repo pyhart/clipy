@@ -12,3 +12,5 @@ _refs/
 *.db-wal
 mitm_mcp_traffic.db
 artifacts/
+request.md
+.claude/

@@ -45,20 +45,20 @@ Once email is connected, people have to confirm their address before they can po
 
 You can switch on any of these. Creators see a button for each one that is ready. All prices are in US dollars, and the buyer's bank changes other currencies.
 
-| Company | Good for | Lines in `.env` |
+| Company | Good for | Keys you add |
 | --- | --- | --- |
-| [Stripe](https://dashboard.stripe.com/apikeys) | Cards from most countries, Apple Pay, Google Pay | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
-| [PayPal](https://developer.paypal.com/dashboard) | PayPal balance and cards | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE` |
-| [Razorpay](https://dashboard.razorpay.com) | Businesses in India. International payments must be switched on in your Razorpay account | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
+| [Stripe](https://dashboard.stripe.com/apikeys) | Cards from most countries, Apple Pay, Google Pay | Secret key, webhook signing secret |
+| [PayPal](https://developer.paypal.com/dashboard) | PayPal balance and cards | Client ID, client secret, sandbox or live |
+| [Razorpay](https://dashboard.razorpay.com) | Businesses in India. International payments must be switched on in your Razorpay account | Key ID, key secret, webhook secret |
 
 Each company decides which countries can open an account, so check that first. If none works for you, add your own payment link or bank details under **Other ways to pay**.
 
-To set one up:
+You add the keys right in the dashboard. Open **Money**, **Ways to pay** and pick a company:
 
-1. Set `PUBLIC_URL` in `.env` to the HTTPS address of your site.
-2. Make an account with the company and copy the test keys into `.env`.
-3. In the company's dashboard, add a webhook. This is the message that tells Clipy the money arrived. The page of that company under **Money**, **Ways to pay** shows the address to use.
-4. Choose these events:
+1. Set `PUBLIC_URL` in `.env` to the HTTPS address of your site, so the links and the webhook address are right.
+2. Make an account with the company and copy its test keys.
+3. Paste the keys on the company's page in the dashboard and press **Save keys**. The page shows **Test mode** or **Live** once the keys are in.
+4. In the company's dashboard, add a webhook. This is the message that tells Clipy the money arrived. The same page shows the address to use and the events to choose:
 
 | Company | Webhook address | Events |
 | --- | --- | --- |
@@ -66,11 +66,13 @@ To set one up:
 | PayPal | `https://your-domain/api/webhooks/pay/paypal` | `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED` |
 | Razorpay | `https://your-domain/api/webhooks/pay/razorpay` | `payment_link.paid` |
 
-5. For Stripe and Razorpay, copy the webhook secret into `.env`.
-6. Restart Clipy and pay once in test mode. The campaign should open by itself.
-7. Replace the test keys with the live ones. For PayPal, also set `PAYPAL_MODE=live`.
+5. For Stripe and Razorpay, paste the webhook secret too.
+6. Pay once in test mode. The campaign should open by itself.
+7. Replace the test keys with the live ones. For PayPal, switch the mode to live.
 
-Keys stay in `.env` on the server. They are never shown in the browser, saved in the database or sent to GitHub.
+The keys are locked before they are saved, so a stolen database or backup does not give them away. They are never shown in the browser again: a saved field stays blank, and leaving it blank keeps the key you already saved. To change only the PayPal mode, leave the secret blank and press **Save keys**. To clear a company, press **Disconnect**. If you prefer, you can still set `STRIPE_...`, `PAYPAL_...` or `RAZORPAY_...` in `.env` instead, and keys saved in the dashboard win over those.
+
+The lock uses a key from `APP_SECRET` in `.env`. If you do not set one, Clipy makes a `secret.key` file in `DATA_DIR` and uses that. Keep it, or the saved payment keys cannot be read after a move. Set `APP_SECRET` to the same value on every server that shares one database.
 
 If a payment does not fit, for example it is in another currency or the bill was already paid, Clipy does not guess. Every admin gets a notification to check it by hand. A refund or a dispute at the payment company does not change anything in Clipy, so handle those by hand too.
 
@@ -127,7 +129,8 @@ Copy `.env.example` to `.env` on your computer, or `.env.production.example` to 
 | `SIGNUPS_ENABLED` | `true` | `false` stops new sign ups |
 | `COOKIE_SECURE` | `false` | `true` on HTTPS. Login fails over plain HTTP when this is true |
 | `PUBLIC_URL` | `http://localhost:5173` | Address of the site. Payment pages send people back here |
-| `STRIPE_...`, `PAYPAL_...`, `RAZORPAY_...` | empty | See [online payments](#online-payments) |
+| `STRIPE_...`, `PAYPAL_...`, `RAZORPAY_...` | empty | See [online payments](#online-payments). The dashboard is easier |
+| `APP_SECRET` | empty | Locks the payment keys. Empty makes a `secret.key` file in `DATA_DIR`. See [online payments](#online-payments) |
 | `WHATSAPP_ENABLED`, `WHATSAPP_VERIFY_TOKEN` | off | Stored settings only. Clipy does not send WhatsApp messages |
 
 `DOMAIN` is used only by Docker Compose.
@@ -206,6 +209,7 @@ Send `Authorization: Bearer <token>` from `POST /api/auth/login`, or use the log
 | `PATCH /api/submissions/:id` | Campaign owner or admin | Approve, say no or change the views |
 | `PUT`, `DELETE /api/campaigns/:id/payment` | Owner | Start or cancel a payment |
 | `POST /api/campaigns/:id/checkout` | Owner | Get the address of an online payment page |
+| `POST /api/uploads` | Logged in | Upload a picture or PDF for a campaign |
 | `POST /api/webhooks/pay/:company` | Payment company | Says that money arrived |
 | `POST /api/my/payouts` | Clipper | Ask to get paid |
 | `GET /api/my/campaigns` | Logged in | Your campaigns |

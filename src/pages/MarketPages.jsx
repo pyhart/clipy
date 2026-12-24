@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Copy, CreditCard, ExternalLink, Megaphone, Plus, Search, Wallet } from 'lucide-react';
-import { apiRequest } from '../lib/api.js';
+import { ArrowRight, Copy, CreditCard, ExternalLink, Image as ImageIcon, Megaphone, Paperclip, Plus, Search, Wallet, X } from 'lucide-react';
+import { apiRequest, uploadAsset } from '../lib/api.js';
 import { formatDate, money, views } from '../lib/format.js';
 import { PLATFORMS, platform } from '../data/site.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -39,6 +39,7 @@ export function CampaignCard({ c, to, cta }) {
   return (
     <Link className="mk-card" to={to || `/app/campaigns/${c.id}`}>
       <div className="mk-card-top"><span className="mk-cat">{c.category}</span>{own ? <State s={c.status} words={CAMPAIGN_STATE} /> : <Apps list={c.platforms} />}</div>
+      {c.image && <img className="mk-card-img" src={c.image} alt="" loading="lazy" />}
       <h3>{c.title}</h3>
       {!c.mine && <small>By {c.creator}</small>}
       <p><b>{money(c.rate)}</b> per 1,000 views</p>
@@ -93,7 +94,53 @@ export function MyCampaignsPage() {
   );
 }
 
-const BLANK = { title: '', brief: '', sourceUrl: '', category: 'Podcast', platforms: ['tiktok', 'instagram', 'youtube'], rate: '', budget: '', maxPayout: '', minViews: '' };
+const BLANK = { title: '', brief: '', sourceUrl: '', category: 'Podcast', platforms: ['tiktok', 'instagram', 'youtube'], rate: '', budget: '', maxPayout: '', minViews: '', image: '', files: [] };
+
+/* Pick one cover picture for the campaign. It is uploaded at once and only its address is kept. */
+function CoverPick({ value, set }) {
+  const { push } = useToast();
+  const [busy, setBusy] = useState(false);
+  const pick = async (e) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try { set((await uploadAsset(file)).url); } catch (err) { push(err.message, 'error'); }
+    setBusy(false);
+  };
+  return (
+    <div className="field"><label>Cover picture (optional)</label>
+      <div className="mk-cover">
+        {value ? <img src={value} alt="" /> : <div className="mk-cover-empty"><ImageIcon size={26} /><span>No picture yet</span></div>}
+        <div className="row-wrap">
+          <label className="btn btn-secondary btn-sm">{busy ? 'Uploading...' : value ? 'Change picture' : 'Upload picture'}<input type="file" accept="image/*" hidden onChange={pick} disabled={busy} /></label>
+          {value && <button type="button" className="btn btn-secondary btn-sm" onClick={() => set('')} disabled={busy}>Remove</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+/* Extra files for clippers: a brand kit, a logo, example clips or longer rules. */
+function FilesPick({ list, set }) {
+  const { push } = useToast();
+  const [busy, setBusy] = useState(false);
+  const add = async (e) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    if (list.length >= 8) { push('You can add up to 8 files', 'error'); return; }
+    setBusy(true);
+    try { const { url, name } = await uploadAsset(file); set([...list, { name: name || file.name, url }]); } catch (err) { push(err.message, 'error'); }
+    setBusy(false);
+  };
+  return (
+    <div className="field"><label>Files for clippers (optional)</label>
+      {list.length > 0 && <ul className="mk-files">{list.map((x, i) => (
+        <li key={x.url}><Paperclip size={15} /><a href={x.url} target="_blank" rel="noreferrer">{x.name || 'File'}</a><button type="button" aria-label={`Remove ${x.name || 'file'}`} onClick={() => set(list.filter((_, n) => n !== i))}><X size={15} /></button></li>
+      ))}</ul>}
+      <label className="btn btn-secondary btn-sm">{busy ? 'Uploading...' : 'Add a file'}<input type="file" accept="image/*,application/pdf" hidden onChange={add} disabled={busy} /></label>
+      <span className="mk-small">A brand kit, a logo, example clips or longer rules. Pictures or PDF, up to 8.</span>
+    </div>
+  );
+}
 export function CampaignFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -111,6 +158,7 @@ export function CampaignFormPage() {
   if (!f) return <p className="mk-note" role="alert">{error || 'Loading...'}</p>;
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const put = (k, v) => setF((x) => ({ ...x, [k]: typeof v === 'function' ? v(x[k]) : v }));
   const toggle = (p) => setF({ ...f, platforms: f.platforms.includes(p) ? f.platforms.filter((x) => x !== p) : [...f.platforms, p] });
   const forClippers = (Number(f.budget) || 0) * (id ? 1 : 1 - site.feePercent / 100);
   const reach = Number(f.rate) > 0 && forClippers > 0 ? Math.floor((forClippers / Number(f.rate)) * 1000) : 0;
@@ -120,7 +168,7 @@ export function CampaignFormPage() {
     setError('');
     const { title, brief, sourceUrl, category, platforms, rate, budget } = f;
     try {
-      const { campaign } = await apiRequest(id ? `/api/campaigns/${id}` : '/api/campaigns', { method: id ? 'PATCH' : 'POST', body: { title, brief, sourceUrl, category, platforms, rate, ...(!id && { budget }), maxPayout: Number(f.maxPayout) || 0, minViews: Number(f.minViews) || 0 } });
+      const { campaign } = await apiRequest(id ? `/api/campaigns/${id}` : '/api/campaigns', { method: id ? 'PATCH' : 'POST', body: { title, brief, sourceUrl, category, platforms, rate, ...(!id && { budget }), maxPayout: Number(f.maxPayout) || 0, minViews: Number(f.minViews) || 0, image: f.image, files: f.files } });
       push(id ? 'Campaign saved' : 'Saved. Now pay the budget to open it');
       navigate(`/app/campaigns/${campaign.id}`);
     } catch (err) { setError(err.message); setBusy(false); }
@@ -137,6 +185,8 @@ export function CampaignFormPage() {
         </div>
         <div className="field"><label htmlFor="c-brief">What should clippers do?</label><textarea id="c-brief" className="textarea" rows={6} required maxLength={3000} placeholder={'Pick funny or surprising moments.\nTag my account in the caption.\nNo music over my voice.'} value={f.brief} onChange={set('brief')} /></div>
         <fieldset className="mk-pick"><legend>Where can they post?</legend>{PLATFORMS.map((p) => <button key={p.slug} type="button" aria-pressed={f.platforms.includes(p.slug)} onClick={() => toggle(p.slug)}><img src={p.icon} alt="" />{p.name}</button>)}</fieldset>
+        <CoverPick value={f.image} set={(v) => put('image', v)} />
+        <FilesPick list={f.files} set={(v) => put('files', v)} />
       </div></section>
       <section className="panel"><div className="panel-head"><h2>Pay and budget</h2></div><div className="panel-body stack" style={{ gap: 20 }}>
         <div className="grid-2 roomy">
@@ -305,6 +355,7 @@ export function CampaignPage() {
         <div className="mk-card-top"><span className="mk-cat">{c.category}</span>{review ? <State s={c.status} words={CAMPAIGN_STATE} /> : <Apps list={c.platforms} />}</div>
         <h2>{c.title}</h2>
         <small>By {c.creator}</small>
+        {c.image && <img className="mk-cover-img" src={c.image} alt="" loading="lazy" />}
         <Budget c={c} />
         <div className="mk-head-act">
           <a className={`btn ${review ? 'btn-secondary' : 'btn-primary'}`} href={c.sourceUrl} target="_blank" rel="noreferrer">Open the videos <ExternalLink size={16} /></a>
@@ -313,7 +364,7 @@ export function CampaignPage() {
           {review && c.budget > 0 && c.status !== 'ended' && <button className="btn btn-secondary" onClick={() => setStatus('ended')}>End</button>}
         </div>
       </section>
-      <section className="panel"><div className="panel-head"><h2>What to do</h2>{review && <Apps list={c.platforms} />}</div><div className="panel-body mk-brief">{c.brief}</div></section></Pair>
+      <section className="panel"><div className="panel-head"><h2>What to do</h2>{review && <Apps list={c.platforms} />}</div><div className="panel-body mk-brief">{c.brief}{c.files?.length > 0 && <ul className="mk-files mk-files-view">{c.files.map((x) => <li key={x.url}><Paperclip size={15} /><a href={x.url} target="_blank" rel="noreferrer">{x.name || 'File'}</a></li>)}</ul>}</div></section></Pair>
       {c.mine ? <>{checking && c.due && <div className="mk-alert" role="status"><Wallet size={20} /><span>Thank you. We are checking your payment.</span></div>}<PayPanel c={c} methods={payMethods} gateways={gateways} done={load} /></> : review && c.due && <div className="mk-alert"><Wallet size={20} /><span>Waiting for a payment of {money(c.due.amount)}.</span><Link className="btn btn-primary btn-sm" to="/app/admin/money/payments">Open payments</Link></div>}
       {review && c.status === 'ended' && c.budget > c.spent && <div className="mk-alert"><Wallet size={20} /><span>{c.pending ? 'Answer the clips that are waiting. Then the unused budget goes back to the creator.' : `${money(c.budget - c.spent)} was not used and will be sent back.`}</span></div>}
       <Kpis items={[['Per 1,000 views', money(c.rate)], ['Fewest views to get paid', c.minViews ? views(c.minViews) : 'Any'], ['Most one clip can earn', c.maxPayout ? money(c.maxPayout) : 'No limit'], review ? ['Views so far', views(c.views)] : ['Clips sent', views(c.clips)]]} />

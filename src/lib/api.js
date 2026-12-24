@@ -22,6 +22,12 @@ export async function apiRequest(url, options = {}) {
   return data;
 }
 
+export async function uploadAsset(file) {
+  const body = new FormData();
+  body.append('file', file);
+  return apiRequest('/api/uploads', { method: 'POST', body });
+}
+
 export async function downloadBlobPost(url, body, fallbackName) {
   const res = await fetch(url, {
     method: 'POST',

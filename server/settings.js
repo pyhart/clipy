@@ -121,6 +121,18 @@ site.get('/site/files/:name', (req, res) => {
   res.sendFile(req.params.name, { root: FILES, maxAge: '30d', immutable: true }, (err) => { if (err && !res.headersSent) res.status(404).json({ error: 'File not found' }); });
 });
 
+/* Any signed-in person can upload a picture or a PDF for their campaign. Files are served from the same place as site files. */
+const ASSET_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/avif': '.avif', 'application/pdf': '.pdf' };
+const assetUpload = multer({
+  storage: multer.diskStorage({ destination: FILES, filename: (_req, file, cb) => cb(null, `${newId('file')}${ASSET_TYPES[file.mimetype]}`) }),
+  limits: { fileSize: 20 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => (ASSET_TYPES[file.mimetype] ? cb(null, true) : cb(new Bad('Use a JPG, PNG, WebP, GIF or PDF file')))
+});
+site.post('/uploads', requireAuth, assetUpload.single('file'), route((req, res) => {
+  if (!req.file) throw new Bad('Choose a file');
+  res.status(201).json({ url: `/api/site/files/${req.file.filename}`, name: text(req.file.originalname, 80) });
+}));
+
 site.get('/notifications', requireAuth, route(async (req, res) => {
   const me = req.auth.user.id;
   res.json({

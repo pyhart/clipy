@@ -117,7 +117,7 @@ Want to see all sides? Make three accounts with three different emails. The firs
 5. The clipper asks to get paid.
 6. You send the money, then press **I sent it** in **Money**.
 
-People can pay you with Stripe, PayPal, Razorpay or a bank transfer. [How to set up payments](docs/ADMIN_GUIDE.md#online-payments)
+People can pay you with Stripe, PayPal, Razorpay or a bank transfer. You add the keys right in the dashboard, and they are locked before they are saved. [How to set up payments](docs/ADMIN_GUIDE.md#online-payments)
 
 ## Where is the data saved?
 

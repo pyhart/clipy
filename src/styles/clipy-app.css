@@ -169,3 +169,17 @@
 .ts-scan { display: grid; gap: 20px; } .ts-key { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .ts-key code { font-size: 15px; overflow-wrap: anywhere; }
 .ts-codes { list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; border-radius: 16px; background: var(--soft); font: 600 16px/1.4 ui-monospace, Consolas, monospace; color: var(--ink); }
 @media (min-width: 640px) { .ts-scan { grid-template-columns: 210px 1fr; } }
+
+/* Campaign cover picture and files, on the form, the card and the campaign page */
+.mk-cover { display: grid; gap: 12px; }
+.mk-cover img { width: 100%; max-height: 240px; object-fit: cover; border-radius: 14px; border: 1px solid var(--line, #e3edf8); }
+.mk-cover-empty { display: grid; place-items: center; gap: 8px; height: 150px; border-radius: 14px; border: 1.5px dashed var(--line, #cfe3f8); color: var(--muted, #5d6671); background: var(--soft, #f1f8ff); }
+.mk-card-img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; margin: 2px 0 4px; }
+.mk-cover-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 14px; margin: 6px 0 2px; }
+.mk-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mk-files li { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: 11px; background: var(--soft, #f1f8ff); }
+.mk-files li svg { flex: none; color: var(--link, #006fe6); }
+.mk-files li a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--link, #006fe6); font-weight: 600; }
+.mk-files li button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #5d6671); cursor: pointer; }
+.mk-files li button:hover { background: #fde7e9; color: #c02736; }
+.mk-files-view { margin-top: 16px; }

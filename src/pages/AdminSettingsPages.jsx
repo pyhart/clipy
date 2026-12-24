@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Bell, Copy, CreditCard, ExternalLink, Globe, Image, Mail, Plus, Send, Trash2 } from 'lucide-react';
+import { Bell, Copy, CreditCard, ExternalLink, Globe, Image, Mail, Plus, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import { money } from '../lib/format.js';
 import { Logo } from '../components/Logo.jsx';
 import { PopCard, PromoBar, SOCIAL } from '../components/PublicLayout.jsx';
@@ -130,11 +130,7 @@ export const FeePage = settingsPage(({ start, save, busy }) => {
   );
 });
 
-const GATE = {
-  stripe: { name: 'Stripe', good: 'Cards, Apple Pay and Google Pay', url: 'https://dashboard.stripe.com/apikeys', events: ['checkout.session.completed', 'checkout.session.async_payment_succeeded'] },
-  paypal: { name: 'PayPal', good: 'PayPal balance and cards', url: 'https://developer.paypal.com/dashboard', events: ['CHECKOUT.ORDER.APPROVED', 'PAYMENT.CAPTURE.COMPLETED'] },
-  razorpay: { name: 'Razorpay', good: 'Mostly for accounts in India', url: 'https://dashboard.razorpay.com', events: ['payment_link.paid'] }
-};
+const GATE = { stripe: { name: 'Stripe' }, paypal: { name: 'PayPal' }, razorpay: { name: 'Razorpay' } };
 const gateState = (g) => (g.ready ? (g.test ? 'Test mode' : 'Connected') : 'Not connected');
 export const WaysPage = settingsPage(({ start }) => {
   const { data } = useApi('/api/admin/money');
@@ -157,21 +153,42 @@ function Copyable({ text }) {
   return <span className="bo-copy"><code>{text}</code><button type="button" className="btn btn-secondary btn-sm" onClick={() => navigator.clipboard.writeText(text).then(() => push('Copied'), () => push('Select the text and copy it', 'error'))}><Copy size={15} />Copy</button></span>;
 }
 function GatePage({ id }) {
-  const { data, error } = useApi('/api/admin/money');
+  const { data, error, load } = useApi('/api/admin/money');
+  const [act, busy] = useAct(load);
+  const [v, setV] = useState({});
   if (!data) return <Wait error={error} />;
   const g = data.gateways.find((x) => x.id === id);
-  const it = GATE[id];
+  const set = (k, val) => setV((x) => ({ ...x, [k]: val }));
+  const save = async (e) => {
+    e.preventDefault();
+    const body = {};
+    for (const f of g.fields) {
+      if (f.secret) { const val = v[f.key] ?? ''; if (val.trim()) body[f.key] = val; }
+      else body[f.key] = v[f.key] ?? f.value;
+    }
+    if (await act(`/api/admin/gateways/${id}`, 'PUT', body, 'Saved')) setV({});
+  };
+  const disconnect = () => window.confirm(`Disconnect ${g.name}? The saved keys are deleted.`) && act(`/api/admin/gateways/${id}`, 'DELETE', undefined, 'Disconnected');
   return (
     <Pair wide="lead">
-      <Panel title={`Connect ${it.name}`}><ol className="bo-steps">
-        <li><b>Make an account and copy your keys</b><a className="btn btn-secondary btn-sm" href={it.url} target="_blank" rel="noreferrer">Open {it.name} <ExternalLink size={14} /></a></li>
-        <li><b>Put the keys in the .env file on your server</b>{g.missing.length ? <span className="mk-small">Still missing: <code>{g.missing.join(', ')}</code></span> : <span className="mk-small">All keys are there</span>}</li>
-        <li><b>Add this webhook address in {it.name}</b><Copyable text={g.webhook} /></li>
-        <li><b>Pick these events there</b>{it.events.map((e) => <Copyable key={e} text={e} />)}</li>
-        <li><b>Restart the server and pay once in test mode</b></li>
-      </ol></Panel>
-      <Panel title={it.name} side={<State s={g.ready ? 'active' : 'ended'} words={{ active: gateState(g), ended: gateState(g) }} />}><div className="panel-body stack" style={{ gap: 14 }}>
-        <p className="ts-text">{it.good}</p><p className="ts-text">When a creator pays, the campaign opens by itself. You still send the payouts to clippers.</p>
+      <Panel title={`Connect ${g.name}`} side={<State s={g.ready ? 'active' : 'ended'} words={{ active: gateState(g), ended: gateState(g) }} />}>
+        <form className="panel-body stack" style={{ gap: 16 }} onSubmit={save} autoComplete="off">
+          <p className="ts-text">{g.good} <a href={g.url} target="_blank" rel="noreferrer">Open {g.name} <ExternalLink size={13} /></a></p>
+          {g.fields.map((f) => f.secret ? (
+            <Field key={f.key} id={`g-${f.key}`} label={f.label} type="password" autoComplete="new-password" placeholder={f.set ? 'Saved. Leave blank to keep it' : f.hint} value={v[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
+          ) : (
+            <Field key={f.key} id={`g-${f.key}`} label="Mode"><select id={`g-${f.key}`} className="input" value={v[f.key] ?? f.value} onChange={(e) => set(f.key, e.target.value)}><option value="sandbox">Test (sandbox)</option><option value="live">Live</option></select></Field>
+          ))}
+          <p className="mk-small"><ShieldCheck size={14} /> Keys are locked before they are saved and never shown again.</p>
+          <div className="row-wrap"><button className="btn btn-primary" disabled={busy}>Save keys</button>{(g.ready && !g.fromEnv) && <button type="button" className="btn btn-danger" disabled={busy} onClick={disconnect}><Trash2 size={16} />Disconnect</button>}</div>
+          {g.fromEnv && <p className="mk-small">Some keys come from the .env file on the server. Save here to use the dashboard instead.</p>}
+        </form>
+      </Panel>
+      <Panel title="Webhook"><div className="panel-body stack" style={{ gap: 14 }}>
+        <p className="ts-text">So Clipy learns when a payment is done, add this in {g.name}.</p>
+        <div className="field"><label>Webhook address</label><Copyable text={g.webhook} /></div>
+        <div className="field"><label>Events to send</label>{g.events.map((ev) => <Copyable key={ev} text={ev} />)}</div>
+        <p className="ts-text">When a creator pays, the campaign opens by itself. You still send the payouts to clippers.</p>
       </div></Panel>
     </Pair>
   );
