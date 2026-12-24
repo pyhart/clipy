@@ -5,7 +5,7 @@
   "description": "Clipy video clipping platform with timeline editor, background FFmpeg rendering, workspaces, and bulk export",
   "type": "module",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
@@ -15,6 +15,8 @@
     "preview": "vite preview",
     "start": "node --no-warnings server/index.js",
     "mcp": "node scripts/mcp.mjs",
+    "test": "node scripts/test-market.mjs",
+    "admin": "node --no-warnings scripts/admin.mjs",
     "check:ffmpeg": "node scripts/check-ffmpeg.mjs"
   },
   "dependencies": {

@@ -19,9 +19,16 @@ const SourcesPage = pick(() => import('./pages/SourcesPage.jsx'), 'SourcesPage')
 const ClipsPage = pick(() => import('./pages/ClipsPage.jsx'), 'ClipsPage');
 const HistoryPage = pick(() => import('./pages/HistoryPage.jsx'), 'HistoryPage');
 const WorkspacesPage = pick(() => import('./pages/WorkspacesPage.jsx'), 'WorkspacesPage');
+const market = () => import('./pages/MarketPages.jsx');
+const FindCampaignsPage = pick(market, 'FindCampaignsPage');
+const MyCampaignsPage = pick(market, 'MyCampaignsPage');
+const CampaignFormPage = pick(market, 'CampaignFormPage');
+const CampaignPage = pick(market, 'CampaignPage');
+const EarningsPage = pick(market, 'EarningsPage');
 const SettingsPage = pick(() => import('./pages/SettingsPage.jsx'), 'SettingsPage');
 
 const PUBLIC = [
+  ['/campaigns', product, 'CampaignsPage'],
   ['/modules', product, 'ModulesPage'], ['/modules/:slug', product, 'ModuleDetailPage'],
   ['/customers', product, 'CustomersPage'], ['/customers/:slug', product, 'CustomerPage'],
   ['/platforms', product, 'PlatformsPage'], ['/platforms/:slug', product, 'PlatformPage'],
@@ -29,7 +36,7 @@ const PUBLIC = [
   ['/integrations', product, 'IntegrationsPage'], ['/integrations/:slug', product, 'IntegrationPage'],
   ['/blog', resource, 'BlogPage'], ['/blog/:slug', resource, 'PostPage'],
   ['/tools', resource, 'ToolsPage'], ['/tools/:slug', resource, 'ToolPage'],
-  ['/help', resource, 'HelpPage'], ['/affiliate', resource, 'AffiliatePage'],
+  ['/help', resource, 'HelpPage'],
   ['/compare', resource, 'ComparePage'], ['/compare/:slug', resource, 'CompareDetailPage']
 ].map(([path, load, name]) => ({ path, View: pick(load, name) }));
 
@@ -73,6 +80,12 @@ export default function App() {
               }
             >
               <Route index element={<DashboardPage />} />
+              <Route path="campaigns" element={<FindCampaignsPage />} />
+              <Route path="campaigns/new" element={<CampaignFormPage />} />
+              <Route path="campaigns/:id" element={<CampaignPage />} />
+              <Route path="campaigns/:id/edit" element={<CampaignFormPage />} />
+              <Route path="my-campaigns" element={<MyCampaignsPage />} />
+              <Route path="earnings" element={<EarningsPage />} />
               <Route path="studio" element={<StudioPage />} />
               <Route path="sources" element={<SourcesPage />} />
               <Route path="clips" element={<ClipsPage />} />

@@ -67,14 +67,14 @@ export function setSessionCookie(res, token) {
   const maxAge = CONFIG.sessionDays * 24 * 60 * 60;
   res.setHeader(
     'Set-Cookie',
-    `${CONFIG.cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`
+    `${CONFIG.cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${CONFIG.cookieSecure ? '; Secure' : ''}`
   );
 }
 
 export function clearSessionCookie(res) {
   res.setHeader(
     'Set-Cookie',
-    `${CONFIG.cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
+    `${CONFIG.cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${CONFIG.cookieSecure ? '; Secure' : ''}`
   );
 }
 

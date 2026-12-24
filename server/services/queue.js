@@ -36,6 +36,14 @@ export function enqueueRenderJob(clipId) {
   return { jobId, clipId: clip.id, status: 'queued' };
 }
 
+/* The queue lives in memory, so renders cut off by a restart are queued again when the server starts. */
+export function resumeInterruptedJobs() {
+  const clips = db.prepare("SELECT id FROM clips WHERE status IN ('queued', 'rendering') ORDER BY updated_at").all();
+  db.prepare("UPDATE render_jobs SET status = 'failed', error_msg = 'Interrupted by a server restart', finished_at = ? WHERE status IN ('queued', 'rendering')").run(Date.now());
+  for (const { id } of clips) enqueueRenderJob(id);
+  return clips.length;
+}
+
 function pump() {
   while (activeCount < CONFIG.renderConcurrency && pending.length > 0) {
     const task = pending.shift();

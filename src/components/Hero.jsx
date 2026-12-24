@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'framer-motion';
-import { ArrowDown, CircleCheck } from 'lucide-react';
+import { ArrowRight, CircleCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ShineButton } from './Motion.jsx';
-import { useLenis } from './SmoothScroll.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 /* x and y place a piece on wide screens, mx and my on phones. side is the edge x is measured from. */
@@ -19,10 +19,10 @@ const PIECES = [
   { icon: 'pinterest', side: 'r', x: '20%', y: 556, mx: '5%', my: 592, size: 58, r: -5, depth: 30 }
 ];
 const CARDS = [
-  { label: 'Vertical', value: '9:16', note: 'Reels, Shorts, TikTok', side: 'l', x: '-1%', y: 130, r: 9, line: 'M0 30 C40 22 70 36 110 28 S170 30 200 24' },
-  { label: 'Feed', value: '4:5', note: 'Instagram, LinkedIn', side: 'l', x: '-1.5%', y: 474, r: -9, line: 'M0 38 C40 36 60 26 100 28 S160 10 200 4' },
-  { label: 'Square', value: '1:1', note: 'X and slides', side: 'r', x: '-1%', y: 130, r: -9, line: 'M0 38 C50 34 80 24 120 22 S170 10 200 6' },
-  { label: 'Loops', value: 'GIF', note: 'Docs and chat', side: 'r', x: '-1.5%', y: 474, r: 9, line: 'M0 32 C40 34 80 22 120 26 S170 18 200 14' }
+  { label: 'Example pay', value: '$3', note: 'for 1,000 views', side: 'l', x: '-1%', y: 130, r: 9, line: 'M0 30 C40 22 70 36 110 28 S170 30 200 24' },
+  { label: 'One clip gets', value: '50K', note: 'views', side: 'l', x: '-1.5%', y: 474, r: -9, line: 'M0 38 C40 36 60 26 100 28 S160 10 200 4' },
+  { label: 'You earn', value: '$150', note: 'from that clip', side: 'r', x: '-1%', y: 130, r: -9, line: 'M0 38 C50 34 80 24 120 22 S170 10 200 6' },
+  { label: 'To start', value: '$0', note: 'free for clippers', side: 'r', x: '-1.5%', y: 474, r: 9, line: 'M0 32 C40 34 80 22 120 26 S170 18 200 14' }
 ];
 
 function Piece({ p, i, nx, ny, scrollY, children, className }) {
@@ -45,9 +45,8 @@ function Piece({ p, i, nx, ny, scrollY, children, className }) {
   );
 }
 
-export function Hero({ line1, line2, chip, cta = 'Start free trial', more = 'See how it works', target = '#how-it-works' }) {
+export function Hero({ line1, line2, chip, cta = 'Start earning' }) {
   const { user } = useAuth();
-  const lenis = useLenis();
   const ref = useRef(null);
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
@@ -76,13 +75,6 @@ export function Hero({ line1, line2, chip, cta = 'Start free trial', more = 'See
     rawY.set(e.clientY / window.innerHeight - 0.5);
   };
   const onLeave = () => { rawX.set(0); rawY.set(0); };
-  const go = (e) => {
-    const el = document.querySelector(target);
-    if (!el) return;
-    e.preventDefault();
-    if (lenis) lenis.scrollTo(el, { duration: 1.2, offset: -90 });
-    else el.scrollIntoView({ behavior: 'smooth' });
-  };
 
   return (
     <section ref={ref} className="ck-hero" onPointerMove={onMove} onPointerLeave={onLeave}>
@@ -108,12 +100,12 @@ export function Hero({ line1, line2, chip, cta = 'Start free trial', more = 'See
           <span className="ck-rise" style={{ '--d': '130ms' }}>{line2} <span className="ck-glass">{chip}</span></span>
         </h1>
         <div className="ck-ctas ck-rise" style={{ '--d': '220ms' }}>
-          <ShineButton to={user ? '/app/studio' : '/signup'} variant="white" primaryText={user ? 'Open studio' : cta} hoverText="Set up in 3 minutes" />
-          <a className="ck-btn-deep" href={target} onClick={go}>{more} <ArrowDown size={18} /></a>
+          <ShineButton to={user ? '/app' : '/signup?as=clipper'} variant="white" primaryText={user ? 'Open my dashboard' : cta} hoverText={user ? 'Welcome back' : 'It is free to join'} />
+          <Link className="ck-btn-deep" to={user ? '/campaigns' : '/signup?as=creator'}>{user ? 'See campaigns' : 'I am a creator'} <ArrowRight size={18} /></Link>
         </div>
         <div className="ck-micro ck-rise" style={{ '--d': '300ms' }}>
-          <span><CircleCheck size={20} />No card required</span>
-          <span><CircleCheck size={20} />Your files stay with you</span>
+          <span><CircleCheck size={20} />Free for clippers</span>
+          <span><CircleCheck size={20} />Creators set the budget</span>
         </div>
       </motion.div>
     </section>

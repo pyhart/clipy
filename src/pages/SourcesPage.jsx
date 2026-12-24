@@ -69,10 +69,10 @@ export function SourcesPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this source video and its clips?')) return;
+    if (!window.confirm('Delete this video and its clips?')) return;
     try {
       await apiRequest(`/api/sources/${id}`, { method: 'DELETE' });
-      push('Source deleted');
+      push('Video deleted');
       setSources((prev) => prev.filter((s) => s.id !== id));
     } catch (err) {
       push(err.message, 'error');
@@ -122,18 +122,18 @@ export function SourcesPage() {
             onClick={handleSample}
           >
             <Sparkles size={15} />
-            <span>{creatingSample ? 'Generating...' : 'Generate sample'}</span>
+            <span>{creatingSample ? 'Making it...' : 'Try a sample'}</span>
           </button>
         </div>
       </div>
 
       {loading ? (
-        <div className="muted">Loading sources...</div>
+        <div className="muted">Loading videos...</div>
       ) : sources.length === 0 ? (
         <div className="panel">
           <div className="empty-box">
             <Film size={28} strokeWidth={1.5} />
-            <div>No source videos in this workspace</div>
+            <div>No videos yet</div>
           </div>
         </div>
       ) : (
@@ -148,8 +148,6 @@ export function SourcesPage() {
                 <h3 className="media-card-title">{s.title}</h3>
                 <div className="media-card-meta">
                   {[
-                    s.width && s.height ? `${s.width}x${s.height}` : null,
-                    s.fps ? `${s.fps} fps` : null,
                     formatBytes(s.fileSize),
                     `${s.clipCount} clips`
                   ].filter(Boolean).join(' / ')}
@@ -159,7 +157,7 @@ export function SourcesPage() {
                 <button
                   type="button"
                   className="btn btn-ghost btn-icon"
-                  aria-label="Delete source"
+                  aria-label="Delete video"
                   onClick={() => handleDelete(s.id)}
                 >
                   <Trash2 size={15} />

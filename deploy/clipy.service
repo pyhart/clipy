@@ -1,0 +1,14 @@
+# Copy to /etc/systemd/system/clipy.service
+[Unit]
+Description=Clipy
+After=network.target
+
+[Service]
+User=clipy
+WorkingDirectory=/opt/clipy
+ExecStart=/usr/bin/node --no-warnings server/index.js
+Restart=on-failure
+StateDirectory=clipy
+
+[Install]
+WantedBy=multi-user.target

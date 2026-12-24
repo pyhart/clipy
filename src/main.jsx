@@ -9,6 +9,7 @@ import './styles/pages.css';
 import './styles/postonce.css';
 import './styles/app.css';
 import './styles/clipy-site.css';
+import './styles/clipy-app.css';
 import App from './App.jsx';
 
 createRoot(document.getElementById('root')).render(

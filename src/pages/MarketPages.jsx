@@ -1,0 +1,279 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowRight, ExternalLink, Megaphone, Plus, Search, Wallet } from 'lucide-react';
+import { apiRequest } from '../lib/api.js';
+import { formatDate, money, views } from '../lib/format.js';
+import { PLATFORMS, platform } from '../data/site.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../context/ToastContext.jsx';
+
+const CATEGORIES = ['Podcast', 'Gaming', 'Music', 'Business', 'Comedy', 'Sports', 'Education', 'Other'];
+const CLIP_STATE = { pending: 'Waiting for review', approved: 'Approved', rejected: 'Not accepted', paid: 'Paid' };
+const CAMPAIGN_STATE = { active: 'Open', paused: 'Paused', ended: 'Ended' };
+export const State = ({ s, words = CLIP_STATE }) => <span className={`mk-state ${s}`}><i />{words[s]}</span>;
+
+/* Loads one endpoint and gives back a reload function. */
+export function useApi(url) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => apiRequest(url).then((d) => { setData(d); setError(''); }, (e) => setError(e.message)), [url]);
+  useEffect(() => { setData(null); load(); }, [load]);
+  return { data, error, load };
+}
+
+export function Kpis({ items }) {
+  return <div className="kpi-grid" style={{ marginBottom: 0 }}>{items.map(([label, value]) => <div className="kpi-card" key={label}><span className="kpi-label">{label}</span><span className="kpi-value">{value}</span></div>)}</div>;
+}
+export const Empty = ({ Icon, text, children }) => <div className="empty-box"><Icon size={28} strokeWidth={1.5} /><div>{text}</div>{children}</div>;
+export const Apps = ({ list }) => <span className="mk-apps">{list.map((p) => <img key={p} src={platform(p)?.icon} alt={platform(p)?.name || p} title={platform(p)?.name || p} />)}</span>;
+
+function Budget({ c }) {
+  const used = Math.min(100, (c.spent / c.budget) * 100);
+  return <div className="mk-budget"><div><span>{money(c.spent)} earned</span><span>{money(c.budget)} budget</span></div><span><i style={{ width: `${used}%` }} /></span></div>;
+}
+
+export function CampaignCard({ c, to, cta }) {
+  return (
+    <Link className="mk-card" to={to || `/app/campaigns/${c.id}`}>
+      <div className="mk-card-top"><span className="mk-cat">{c.category}</span>{c.mine ? <State s={c.status} words={CAMPAIGN_STATE} /> : <Apps list={c.platforms} />}</div>
+      <h3>{c.title}</h3>
+      {!c.mine && <small>By {c.creator}</small>}
+      <p><b>{money(c.rate)}</b> per 1,000 views</p>
+      <Budget c={c} />
+      <strong>{c.mine && c.pending ? `${c.pending} to review` : cta || 'View campaign'} <ArrowRight size={16} /></strong>
+    </Link>
+  );
+}
+
+/* Shared by the public page and the dashboard. */
+export function CampaignBrowser({ to }) {
+  const { data, error } = useApi('/api/campaigns');
+  const [q, setQ] = useState('');
+  const [app, setApp] = useState('');
+  const [sort, setSort] = useState('new');
+  const all = data?.campaigns || [];
+  const term = q.trim().toLowerCase();
+  const list = all
+    .filter((c) => (!app || c.platforms.includes(app)) && (!term || `${c.title} ${c.creator} ${c.category} ${c.brief}`.toLowerCase().includes(term)))
+    .sort((a, b) => (sort === 'pay' ? b.rate - a.rate : sort === 'left' ? (b.budget - b.spent) - (a.budget - a.spent) : b.createdAt - a.createdAt));
+  if (error) return <p className="mk-note" role="alert">{error}</p>;
+  if (!data) return <p className="mk-note">Loading campaigns...</p>;
+  return (
+    <div className="stack" style={{ gap: 18 }}>
+      {all.length > 0 && (
+        <div className="mk-filter">
+          <label><Search size={17} /><input className="input" type="search" placeholder="Search campaigns" aria-label="Search campaigns" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <select className="select" aria-label="App" value={app} onChange={(e) => setApp(e.target.value)}><option value="">All apps</option>{PLATFORMS.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}</select>
+          <select className="select" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}><option value="new">Newest</option><option value="pay">Best pay</option><option value="left">Most budget left</option></select>
+        </div>
+      )}
+      {list.length ? <div className="mk-grid">{list.map((c) => <CampaignCard key={c.id} c={c} to={to?.(c)} />)}</div>
+        : <div className="panel"><Empty Icon={Megaphone} text={all.length ? 'Nothing matches your search' : 'No open campaigns right now'} /></div>}
+    </div>
+  );
+}
+
+export const FindCampaignsPage = () => <CampaignBrowser />;
+
+export function MyCampaignsPage() {
+  const { data, error } = useApi('/api/my/campaigns');
+  const list = data?.campaigns || [];
+  if (error) return <p className="mk-note" role="alert">{error}</p>;
+  if (!data) return <p className="mk-note">Loading campaigns...</p>;
+  return (
+    <div className="stack" style={{ gap: 18 }}>
+      <div><Link className="btn btn-primary" to="/app/campaigns/new"><Plus size={17} />New campaign</Link></div>
+      {list.length ? <div className="mk-grid">{list.map((c) => <CampaignCard key={c.id} c={c} cta="Open" />)}</div>
+        : <div className="panel"><Empty Icon={Megaphone} text="You have no campaigns yet" /></div>}
+    </div>
+  );
+}
+
+const BLANK = { title: '', brief: '', sourceUrl: '', category: 'Podcast', platforms: ['tiktok', 'instagram', 'youtube'], rate: '', budget: '', maxPayout: '', minViews: '' };
+export function CampaignFormPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { push } = useToast();
+  const [f, setF] = useState(id ? null : BLANK);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!id) { setF(BLANK); return; }
+    apiRequest(`/api/campaigns/${id}`).then(({ campaign: c }) => {
+      if (!c.mine) navigate(`/app/campaigns/${id}`, { replace: true });
+      else setF({ ...c, maxPayout: c.maxPayout || '', minViews: c.minViews || '' });
+    }, (e) => setError(e.message));
+  }, [id, navigate]);
+  if (!f) return <p className="mk-note" role="alert">{error || 'Loading...'}</p>;
+
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const toggle = (p) => setF({ ...f, platforms: f.platforms.includes(p) ? f.platforms.filter((x) => x !== p) : [...f.platforms, p] });
+  const reach = Number(f.rate) > 0 && Number(f.budget) > 0 ? Math.floor((Number(f.budget) / Number(f.rate)) * 1000) : 0;
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    const { title, brief, sourceUrl, category, platforms, rate, budget } = f;
+    try {
+      const { campaign } = await apiRequest(id ? `/api/campaigns/${id}` : '/api/campaigns', { method: id ? 'PATCH' : 'POST', body: { title, brief, sourceUrl, category, platforms, rate, budget, maxPayout: Number(f.maxPayout) || 0, minViews: Number(f.minViews) || 0 } });
+      push(id ? 'Campaign saved' : 'Your campaign is live');
+      navigate(`/app/campaigns/${campaign.id}`);
+    } catch (err) { setError(err.message); setBusy(false); }
+  };
+  const num = (k, label, extra) => <div className="field"><label htmlFor={`c-${k}`}>{label}</label><input id={`c-${k}`} className="input" type="number" inputMode="decimal" value={f[k]} onChange={set(k)} {...extra} /></div>;
+
+  return (
+    <form className="panel mk-form" onSubmit={save}>
+      <div className="panel-body stack" style={{ gap: 20 }}>
+        <div className="field"><label htmlFor="c-title">Campaign title</label><input id="c-title" className="input" required maxLength={90} placeholder="Clip the best moments of my podcast" value={f.title} onChange={set('title')} /></div>
+        <div className="grid-2">
+          <div className="field"><label htmlFor="c-url">Link to your videos</label><input id="c-url" className="input" type="url" required placeholder="https://youtube.com/@you" value={f.sourceUrl} onChange={set('sourceUrl')} /></div>
+          <div className="field"><label htmlFor="c-cat">Topic</label><select id="c-cat" className="select" value={f.category} onChange={set('category')}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></div>
+        </div>
+        <div className="field"><label htmlFor="c-brief">What should clippers do?</label><textarea id="c-brief" className="textarea" rows={6} required maxLength={3000} placeholder={'Pick funny or surprising moments.\nTag my account in the caption.\nNo music over my voice.'} value={f.brief} onChange={set('brief')} /></div>
+        <fieldset className="mk-pick"><legend>Where can they post?</legend>{PLATFORMS.map((p) => <button key={p.slug} type="button" aria-pressed={f.platforms.includes(p.slug)} onClick={() => toggle(p.slug)}><img src={p.icon} alt="" />{p.name}</button>)}</fieldset>
+        <div className="grid-2">
+          {num('rate', 'Pay per 1,000 views ($)', { required: true, min: 0.1, max: 1000, step: 0.01, placeholder: '3' })}
+          {num('budget', 'Total budget ($)', { required: true, min: 1, step: 0.01, placeholder: '500' })}
+          {num('minViews', 'Fewest views to get paid (optional)', { min: 0, step: 1, placeholder: '1000' })}
+          {num('maxPayout', 'Most one clip can earn in $ (optional)', { min: 1, step: 0.01, placeholder: '100' })}
+        </div>
+        {reach > 0 && <div className="mk-reach">This budget pays for about <b>{views(reach)} views</b></div>}
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        <div className="row" style={{ gap: 10 }}><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving...' : id ? 'Save changes' : 'Post campaign'}</button><button type="button" className="btn btn-secondary" onClick={() => navigate(-1)}>Cancel</button></div>
+      </div>
+    </form>
+  );
+}
+
+function Review({ s, c, done }) {
+  const { push } = useToast();
+  const [mode, setMode] = useState('');
+  const [val, setVal] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (body, msg) => {
+    setBusy(true);
+    try { await apiRequest(`/api/submissions/${s.id}`, { method: 'PATCH', body }); push(msg); setMode(''); await done(); } catch (e) { push(e.message, 'error'); }
+    setBusy(false);
+  };
+  const open = (m, v = '') => { setMode(m); setVal(v); };
+  const est = Math.min((Number(val) || 0) * c.rate / 1000, c.maxPayout || Infinity);
+  const submit = (e) => {
+    e.preventDefault();
+    if (mode === 'approve') send({ status: 'approved', views: Number(val) }, 'Clip approved');
+    else send({ status: 'rejected', reason: val }, 'Clipper will see your reason');
+  };
+  return (
+    <li className="mk-sub">
+      <div className="mk-sub-main">
+        <img src={platform(s.platform)?.icon} alt={platform(s.platform)?.name} />
+        <div><b>{s.clipper}</b><small>{formatDate(s.createdAt)}</small></div>
+        <a className="btn btn-secondary btn-sm" href={s.url} target="_blank" rel="noreferrer">Watch clip <ExternalLink size={14} /></a>
+      </div>
+      <div className="mk-sub-side">
+        <State s={s.status} />
+        {s.amount > 0 && <span>{views(s.views)} views, <b>{money(s.amount)}</b></span>}
+        {s.reason && <span>{s.reason}</span>}
+        {s.payTo && <span>Pay to: <b>{s.payTo}</b></span>}
+        {s.status === 'approved' && !s.payTo && <span>No payment details added yet</span>}
+      </div>
+      {!mode && s.status !== 'paid' && (
+        <div className="mk-sub-act">
+          {s.status === 'approved'
+            ? <><button className="btn btn-primary btn-sm" disabled={busy} onClick={() => window.confirm(`Did you send ${money(s.amount)} to ${s.clipper}? You cannot undo this.`) && send({ status: 'paid' }, 'Marked as paid')}>I paid {money(s.amount)}</button><button className="btn btn-secondary btn-sm" onClick={() => open('approve', String(s.views))}>Update views</button></>
+            : <button className="btn btn-primary btn-sm" onClick={() => open('approve')}>Approve</button>}
+          {s.status === 'pending' && <button className="btn btn-secondary btn-sm" onClick={() => open('reject')}>Say no</button>}
+        </div>
+      )}
+      {mode && (
+        <form className="mk-sub-form" onSubmit={submit}>
+          <div className="field"><label htmlFor={`v-${s.id}`}>{mode === 'approve' ? 'Views shown on the clip' : 'Why not?'}</label>
+            <input id={`v-${s.id}`} className="input" autoFocus required type={mode === 'approve' ? 'number' : 'text'} min={mode === 'approve' ? 1 : undefined} maxLength={300} value={val} onChange={(e) => setVal(e.target.value)} /></div>
+          <button className="btn btn-primary btn-sm" disabled={busy}>{mode === 'approve' ? `Approve ${money(Math.floor(est * 100) / 100)}` : 'Send'}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setMode('')}>Cancel</button>
+        </form>
+      )}
+    </li>
+  );
+}
+
+function SubmitClip({ c, done }) {
+  const { push } = useToast();
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try { await apiRequest(`/api/campaigns/${c.id}/submissions`, { method: 'POST', body: { url } }); setUrl(''); push('Clip sent to the creator'); await done(); } catch (err) { push(err.message, 'error'); }
+    setBusy(false);
+  };
+  return (
+    <form className="panel" onSubmit={send}>
+      <div className="panel-head"><h2>Send your clip</h2></div>
+      <div className="panel-body mk-send">
+        <div className="field"><label htmlFor="s-url">Link to your posted clip</label><input id="s-url" className="input" type="url" required placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} /></div>
+        <button className="btn btn-primary" disabled={busy}>{busy ? 'Sending...' : 'Send clip'}</button>
+      </div>
+    </form>
+  );
+}
+
+export function CampaignPage() {
+  const { id } = useParams();
+  const { push } = useToast();
+  const { data, error, load } = useApi(`/api/campaigns/${id}`);
+  if (error) return <div className="panel"><Empty Icon={Megaphone} text={error}><Link className="btn btn-primary btn-sm" to="/app">Back to home</Link></Empty></div>;
+  if (!data) return <p className="mk-note">Loading...</p>;
+  const { campaign: c, submissions: subs } = data;
+  const setStatus = (status) => apiRequest(`/api/campaigns/${id}`, { method: 'PATCH', body: { status } }).then(() => { push(`Campaign is now ${CAMPAIGN_STATE[status].toLowerCase()}`); return load(); }, (e) => push(e.message, 'error'));
+  const full = c.spent >= c.budget;
+  return (
+    <div className="stack" style={{ gap: 20 }}>
+      <section className="panel mk-head">
+        <div className="mk-card-top"><span className="mk-cat">{c.category}</span>{c.mine ? <State s={c.status} words={CAMPAIGN_STATE} /> : <Apps list={c.platforms} />}</div>
+        <h2>{c.title}</h2>
+        <small>By {c.creator}</small>
+        <Budget c={c} />
+        <div className="mk-head-act">
+          <a className={`btn ${c.mine ? 'btn-secondary' : 'btn-primary'}`} href={c.sourceUrl} target="_blank" rel="noreferrer">Open the videos <ExternalLink size={16} /></a>
+          {c.mine && <Link className="btn btn-secondary" to={`/app/campaigns/${c.id}/edit`}>Edit</Link>}
+          {c.mine && <button className="btn btn-secondary" onClick={() => setStatus(c.status === 'active' ? 'paused' : 'active')}>{c.status === 'active' ? 'Pause' : 'Open again'}</button>}
+          {c.mine && c.status !== 'ended' && <button className="btn btn-secondary" onClick={() => setStatus('ended')}>End</button>}
+        </div>
+      </section>
+      <Kpis items={[['Per 1,000 views', money(c.rate)], ['Fewest views to get paid', c.minViews ? views(c.minViews) : 'Any'], ['Most one clip can earn', c.maxPayout ? money(c.maxPayout) : 'No limit'], c.mine ? ['Views so far', views(c.views)] : ['Clips sent', views(c.clips)]]} />
+      <section className="panel"><div className="panel-head"><h2>What to do</h2>{c.mine && <Apps list={c.platforms} />}</div><div className="panel-body mk-brief">{c.brief}</div></section>
+      {!c.mine && (c.status === 'active' && !full ? <SubmitClip c={c} done={load} /> : <p className="mk-note">This campaign is not taking new clips.</p>)}
+      <section className="panel">
+        <div className="panel-head"><h2>{c.mine ? 'Clips from clippers' : 'Your clips here'}</h2></div>
+        {!subs.length ? <Empty Icon={Megaphone} text={c.mine ? 'No clips yet' : 'You have not sent a clip yet'} />
+          : c.mine ? <ul className="mk-subs">{subs.map((s) => <Review key={s.id} s={s} c={c} done={load} />)}</ul>
+            : <ClipList rows={subs} />}
+      </section>
+    </div>
+  );
+}
+
+export function ClipList({ rows }) {
+  return <ul className="mk-subs">{rows.map((s) => (
+    <li className="mk-sub" key={s.id}>
+      <div className="mk-sub-main"><img src={platform(s.platform)?.icon} alt={platform(s.platform)?.name} /><div><b>{s.campaign ? <Link to={`/app/campaigns/${s.campaignId}`}>{s.campaign}</Link> : platform(s.platform)?.name}</b><small>{formatDate(s.createdAt)}</small></div><a className="btn btn-secondary btn-sm" href={s.url} target="_blank" rel="noreferrer">Watch clip <ExternalLink size={14} /></a></div>
+      <div className="mk-sub-side"><State s={s.status} />{s.amount > 0 && <span>{views(s.views)} views, <b>{money(s.amount)}</b></span>}{s.reason && <span>{s.reason}</span>}</div>
+    </li>
+  ))}</ul>;
+}
+
+export function EarningsPage() {
+  const { user } = useAuth();
+  const { data, error } = useApi('/api/my/submissions');
+  if (error) return <p className="mk-note" role="alert">{error}</p>;
+  if (!data) return <p className="mk-note">Loading...</p>;
+  const { totals: t, submissions } = data;
+  return (
+    <div className="stack" style={{ gap: 20 }}>
+      <Kpis items={[['Total earned', money(t.earned)], ['Waiting to be paid', money(t.owed)], ['Paid to you', money(t.paid)], ['Views', views(t.views)]]} />
+      {!user?.payoutNote && <div className="mk-alert"><Wallet size={20} /><span>Tell creators how to pay you.</span><Link className="btn btn-primary btn-sm" to="/app/settings">Add details</Link></div>}
+      <section className="panel"><div className="panel-head"><h2>My clips</h2></div>{submissions.length ? <ClipList rows={submissions} /> : <Empty Icon={Wallet} text="Send a clip to start earning"><Link className="btn btn-primary btn-sm" to="/app/campaigns">Find campaigns</Link></Empty>}</section>
+    </div>
+  );
+}

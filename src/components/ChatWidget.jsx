@@ -21,8 +21,8 @@ export function ChatWidget() {
           >
             <div className="po-chat-head">
               <div>
-                <b style={{ display: 'block', color: '#fff', fontSize: 15 }}>Clipy Support</b>
-                <small style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>Quick links and setup</small>
+                <b style={{ display: 'block', color: '#fff', fontSize: 15 }}>Clipy help</b>
+                <small style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>Quick answers</small>
               </div>
               <button
                 type="button"
@@ -35,17 +35,17 @@ export function ChatWidget() {
             </div>
             <div className="po-chat-body">
               <div className="po-reply-bubble" style={{ fontSize: 13 }}>
-                Need help clipping a video or configuring FFmpeg? Jump straight to a section below.
+                What do you need help with?
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 12 }}>
                 <Link className="po-mega-link" to="/how-it-works" onClick={() => setOpen(false)}>
-                  <span><b>How clipping works</b><small>4-step pipeline overview</small></span>
+                  <span><b>How it works</b><small>From campaign to payment</small></span>
                 </Link>
-                <Link className="po-mega-link" to="/modules/render-queue" onClick={() => setOpen(false)}>
-                  <span><b>Background render queue</b><small>FFmpeg workers and SSE progress</small></span>
+                <Link className="po-mega-link" to="/help" onClick={() => setOpen(false)}>
+                  <span><b>Help center</b><small>Answers for clippers and creators</small></span>
                 </Link>
-                <Link className="po-mega-link" to="/app/studio" onClick={() => setOpen(false)}>
-                  <span><b>Open Clip Studio</b><small>Upload or generate a sample clip</small></span>
+                <Link className="po-mega-link" to="/campaigns" onClick={() => setOpen(false)}>
+                  <span><b>Open campaigns</b><small>See who is paying right now</small></span>
                 </Link>
               </div>
             </div>

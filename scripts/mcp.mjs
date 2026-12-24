@@ -23,6 +23,9 @@ async function api(path, { method = 'GET', body } = {}) {
 
 const obj = (properties = {}, required = []) => ({ type: 'object', properties, required });
 const TOOLS = [
+  { name: 'find_campaigns', description: 'List open campaigns that pay clippers per 1,000 views.', inputSchema: obj(), run: () => api('/api/campaigns') },
+  { name: 'submit_clip', description: 'Send the link of a posted clip to a campaign.', inputSchema: obj({ campaignId: { type: 'string' }, url: { type: 'string' } }, ['campaignId', 'url']), run: ({ campaignId, url }) => api(`/api/campaigns/${encodeURIComponent(campaignId)}/submissions`, { method: 'POST', body: { url } }) },
+  { name: 'my_earnings', description: 'Show clips you sent in, their status and what they earned.', inputSchema: obj(), run: () => api('/api/my/submissions') },
   { name: 'list_sources', description: 'List uploaded source videos in the active workspace.', inputSchema: obj(), run: () => api('/api/sources') },
   {
     name: 'create_clip',

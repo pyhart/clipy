@@ -272,7 +272,7 @@ export function StudioPage() {
         const res = await apiRequest('/api/clips', { method: 'POST', body: payload });
         setEditingClipId(res.clip.id);
       }
-      push(renderNow ? 'Render queued' : 'Clip saved');
+      push(renderNow ? 'Making your clip' : 'Clip saved');
       loadSourceClips(activeSource.id);
     } catch (err) {
       push(err.message, 'error');
@@ -321,7 +321,7 @@ export function StudioPage() {
           </button>
           <button type="button" className="btn btn-secondary" disabled={creatingSample} onClick={handleGenerateSample}>
             <Sparkles size={15} />
-            <span>{creatingSample ? 'Generating...' : 'Generate sample'}</span>
+            <span>{creatingSample ? 'Making it...' : 'Try a sample'}</span>
           </button>
         </div>
       </div>
@@ -336,7 +336,7 @@ export function StudioPage() {
             className="select"
             value={sourceId}
             onChange={(e) => handleSelectSource(e.target.value)}
-            aria-label="Source video"
+            aria-label="Video"
           >
             {sources.map((s) => (
               <option key={s.id} value={s.id}>
@@ -479,7 +479,7 @@ export function StudioPage() {
           {sourceClips.length > 0 && (
             <div className="panel" style={{ marginTop: 18 }}>
               <div className="panel-head">
-                <h3>Clips from this source ({sourceClips.length})</h3>
+                <h3>Clips from this video ({sourceClips.length})</h3>
                 <Link to="/app/clips" className="btn btn-ghost btn-sm">View all</Link>
               </div>
               <div className="table-wrap">
@@ -591,17 +591,17 @@ export function StudioPage() {
 
             <div className="grid-2">
               <div className="field">
-                <label htmlFor="clip-aspect">Aspect ratio</label>
+                <label htmlFor="clip-aspect">Clip shape</label>
                 <select id="clip-aspect" className="select" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}>
-                  <option value="original">Original</option>
-                  <option value="9:16">9:16 Vertical</option>
-                  <option value="1:1">1:1 Square</option>
-                  <option value="4:5">4:5 Portrait</option>
-                  <option value="16:9">16:9 Landscape</option>
+                  <option value="original">Same as the video</option>
+                  <option value="9:16">Tall</option>
+                  <option value="1:1">Square</option>
+                  <option value="4:5">Portrait</option>
+                  <option value="16:9">Wide</option>
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="clip-format">Format</label>
+                <label htmlFor="clip-format">File type</label>
                 <select id="clip-format" className="select" value={outputFormat} onChange={(e) => setOutputFormat(e.target.value)}>
                   <option value="mp4">MP4</option>
                   <option value="webm">WebM</option>
@@ -691,7 +691,7 @@ export function StudioPage() {
                 style={{ width: '100%', padding: 11 }}
               >
                 <Scissors size={15} />
-                <span>{busy ? 'Working...' : 'Render clip'}</span>
+                <span>{busy ? 'Working...' : 'Make clip'}</span>
               </button>
               <button
                 type="button"

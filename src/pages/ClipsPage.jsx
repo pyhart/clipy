@@ -12,7 +12,7 @@ import {
   X
 } from 'lucide-react';
 import { apiRequest, downloadBlobPost } from '../lib/api.js';
-import { formatBytes, formatDate, formatDurationShort, stateLabelText } from '../lib/format.js';
+import { formatBytes, formatDate, formatDurationShort, stateLabelText, shapeName } from '../lib/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
@@ -123,7 +123,7 @@ export function ClipsPage() {
   const handleRenderOne = async (id) => {
     try {
       await apiRequest(`/api/clips/${id}/render`, { method: 'POST' });
-      push('Render queued');
+      push('Making your clip');
       load();
     } catch (err) {
       push(err.message, 'error');
@@ -163,8 +163,8 @@ export function ClipsPage() {
           <select className="select" style={{ width: 150 }} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
             <option value="done">Done</option>
-            <option value="rendering">Rendering</option>
-            <option value="queued">Queued</option>
+            <option value="rendering">Making</option>
+            <option value="queued">Waiting</option>
             <option value="draft">Draft</option>
             <option value="failed">Failed</option>
           </select>
@@ -195,7 +195,7 @@ export function ClipsPage() {
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={handleBulkRender}>
               <RefreshCw size={14} />
-              <span>Render</span>
+              <span>Make</span>
             </button>
             <button type="button" className="btn btn-danger btn-sm" onClick={handleBulkDelete}>
               <Trash2 size={14} />
@@ -226,9 +226,9 @@ export function ClipsPage() {
                     <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all clips" />
                   </th>
                   <th>Clip</th>
-                  <th>Source</th>
+                  <th>Video</th>
                   <th>Duration</th>
-                  <th>Spec</th>
+                  <th>Shape</th>
                   <th>Size</th>
                   <th>Status</th>
                   <th>Updated</th>
@@ -255,7 +255,7 @@ export function ClipsPage() {
                     <td className="muted">{c.sourceTitle || '-'}</td>
                     <td style={{ fontVariantNumeric: 'tabular-nums' }}>{formatDurationShort(c.duration)}</td>
                     <td className="muted" style={{ fontSize: 12.5 }}>
-                      {c.aspectRatio} / {c.outputFormat.toUpperCase()}
+                      {shapeName(c.aspectRatio)} / {c.outputFormat.toUpperCase()}
                     </td>
                     <td className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
                       {c.outputSize ? formatBytes(c.outputSize) : '-'}
@@ -302,7 +302,7 @@ export function ClipsPage() {
                         <button
                           type="button"
                           className="btn btn-ghost btn-icon"
-                          title="Render"
+                          title="Make clip"
                           onClick={() => handleRenderOne(c.id)}
                         >
                           <RefreshCw size={14} />
@@ -347,7 +347,7 @@ export function ClipsPage() {
               )}
               <div className="row-between">
                 <span className="muted" style={{ fontSize: 13 }}>
-                  {formatDurationShort(previewClip.duration)} / {previewClip.aspectRatio} / {formatBytes(previewClip.outputSize)}
+                  {formatDurationShort(previewClip.duration)} / {shapeName(previewClip.aspectRatio)} / {formatBytes(previewClip.outputSize)}
                 </span>
                 <a className="btn btn-primary btn-sm" href={previewClip.downloadUrl}>
                   <Download size={14} />

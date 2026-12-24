@@ -8,36 +8,40 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
+  Plus,
   Scissors,
   Search,
   Settings,
   Upload,
+  Wallet,
   X
 } from 'lucide-react';
 import { Logo } from './Logo.jsx';
+import { useTitle } from './PageKit.jsx';
 import { ThemeButton } from './ThemeButton.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
-const NAV = [
-  { to: '/app', label: 'Dashboard', Icon: LayoutDashboard, end: true },
-  { to: '/app/studio', label: 'Studio', Icon: Scissors },
-  { to: '/app/sources', label: 'Sources', Icon: Upload },
-  { to: '/app/clips', label: 'Clips', Icon: Film },
+const HOME = { to: '/app', label: 'Home', Icon: LayoutDashboard, end: true };
+const SETTINGS = { to: '/app/settings', label: 'Settings', Icon: Settings };
+const FIND = { to: '/app/campaigns', label: 'Find campaigns', Icon: Search, end: true };
+const EDITOR = [
+  { to: '/app/studio', label: 'Cut a clip', Icon: Scissors },
+  { to: '/app/sources', label: 'Videos', Icon: Upload },
+  { to: '/app/clips', label: 'Finished clips', Icon: Film },
   { to: '/app/history', label: 'History', Icon: Clock },
-  { to: '/app/workspaces', label: 'Workspaces', Icon: FolderKanban },
-  { to: '/app/settings', label: 'Settings', Icon: Settings }
+  { to: '/app/workspaces', label: 'Folders', Icon: FolderKanban }
 ];
-
+const NAVS = {
+  clipper: [[null, [HOME, FIND, { to: '/app/earnings', label: 'My earnings', Icon: Wallet }]], ['Clip editor', EDITOR], ['Account', [SETTINGS]]],
+  creator: [[null, [HOME, { to: '/app/my-campaigns', label: 'My campaigns', Icon: Megaphone }, { to: '/app/campaigns/new', label: 'New campaign', Icon: Plus }, FIND]], ['Account', [SETTINGS]]]
+};
+const TITLES = [...EDITOR, FIND, SETTINGS, { to: '/app/earnings', label: 'My earnings' }, { to: '/app/my-campaigns', label: 'My campaigns' }, { to: '/app/campaigns/new', label: 'New campaign' }];
 function titleFromPath(pathname) {
-  if (pathname.startsWith('/app/studio')) return 'Studio';
-  if (pathname.startsWith('/app/sources')) return 'Sources';
-  if (pathname.startsWith('/app/clips')) return 'Clips';
-  if (pathname.startsWith('/app/history')) return 'History';
-  if (pathname.startsWith('/app/workspaces')) return 'Workspaces';
-  if (pathname.startsWith('/app/settings')) return 'Settings';
-  return 'Dashboard';
+  if (/^\/app\/campaigns\/.+\/edit$/.test(pathname)) return 'Edit campaign';
+  return TITLES.find((t) => t.to === pathname.replace(/\/$/, ''))?.label || (pathname.startsWith('/app/campaigns/') ? 'Campaign' : 'Home');
 }
 
 export function AppShell() {
@@ -45,6 +49,7 @@ export function AppShell() {
   const { push } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
+  useTitle(titleFromPath(location.pathname));
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [wsOpen, setWsOpen] = useState(false);
@@ -87,8 +92,8 @@ export function AppShell() {
         const data = JSON.parse(e.data);
         setLastEvent({ type, data, ts: Date.now() });
         setSseTick((n) => n + 1);
-        if (type === 'job:done') push('Clip render finished');
-        if (type === 'job:failed') push(data.error || 'Render failed', 'error');
+        if (type === 'job:done') push('Your clip is done');
+        if (type === 'job:failed') push(data.error || 'The clip could not be made', 'error');
       } catch {}
     };
     es.addEventListener('job:progress', handle('job:progress'));
@@ -104,7 +109,7 @@ export function AppShell() {
     if (id === activeWorkspace?.id) return;
     try {
       await switchWorkspace(id);
-      push('Workspace switched');
+      push('Folder switched');
     } catch (err) {
       push(err.message, 'error');
     }
@@ -115,7 +120,10 @@ export function AppShell() {
     navigate('/login');
   };
 
-  const filteredNav = NAV.filter((n) =>
+  const creator = user?.accountType === 'creator';
+  const groups = NAVS[creator ? 'creator' : 'clipper'];
+  const inEditor = EDITOR.some((n) => location.pathname.startsWith(n.to));
+  const filteredNav = groups.flatMap(([, links]) => links).filter((n) =>
     n.label.toLowerCase().includes(cmdQuery.trim().toLowerCase())
   );
 
@@ -134,9 +142,9 @@ export function AppShell() {
           </button>
         </div>
 
-        <div className="ws-switcher" ref={wsRef}>
+        {inEditor && <div className="ws-switcher" ref={wsRef}>
           <button type="button" className="ws-btn" onClick={() => setWsOpen((v) => !v)}>
-            <span>{activeWorkspace?.name || 'Workspace'}</span>
+            <span>{activeWorkspace?.name || 'Folder'}</span>
             <ChevronDown size={15} />
           </button>
           {wsOpen && (
@@ -158,24 +166,22 @@ export function AppShell() {
                 onClick={() => setWsOpen(false)}
                 style={{ borderTop: '1px solid var(--line)', marginTop: 4, borderRadius: '0 0 6px 6px' }}
               >
-                Manage workspaces
+                Manage folders
               </Link>
             </div>
           )}
-        </div>
+        </div>}
 
-        <nav className="app-nav" aria-label="Workspace">
-          {NAV.map(({ to, label, Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) => `app-nav-link${isActive ? ' active' : ''}`}
-              onClick={() => setSidebarOpen(false)}
-            >
-              <Icon size={17} strokeWidth={1.85} />
-              <span>{label}</span>
-            </NavLink>
+        <nav className="app-nav" aria-label="Dashboard">
+          {groups.map(([title, links]) => (
+            <React.Fragment key={title || 'main'}>
+              {title && <p className="app-nav-title">{title}</p>}
+              {links.map(({ to, label, Icon, end }) => (
+                <NavLink key={to} to={to} end={end} className={({ isActive }) => `app-nav-link${isActive ? ' active' : ''}`} onClick={() => setSidebarOpen(false)}>
+                  <Icon size={17} strokeWidth={1.85} /><span>{label}</span>
+                </NavLink>
+              ))}
+            </React.Fragment>
           ))}
         </nav>
 
@@ -203,6 +209,8 @@ export function AppShell() {
         </div>
       </aside>
 
+      {sidebarOpen && <button type="button" className="app-scrim" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)} />}
+
       <div className="app-main">
         <header className="app-topbar">
           <div className="app-topbar-left">
@@ -226,9 +234,9 @@ export function AppShell() {
               <kbd>Ctrl K</kbd>
             </button>
             <ThemeButton />
-            <Link className="btn btn-primary btn-sm" to="/app/studio">
-              <Scissors size={14} />
-              <span>New clip</span>
+            <Link className="btn btn-primary btn-sm" to={creator ? '/app/campaigns/new' : '/app/campaigns'}>
+              {creator ? <Plus size={14} /> : <Search size={14} />}
+              <span>{creator ? 'New campaign' : 'Find work'}</span>
             </Link>
           </div>
         </header>
@@ -245,7 +253,7 @@ export function AppShell() {
               <input
                 className="input"
                 autoFocus
-                placeholder="Navigate to page..."
+                placeholder="Go to a page"
                 value={cmdQuery}
                 onChange={(e) => setCmdQuery(e.target.value)}
               />

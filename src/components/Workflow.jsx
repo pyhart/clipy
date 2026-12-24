@@ -1,17 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Archive, Check, Clapperboard, Film, Mic, Radio, Repeat, Scissors, Smartphone } from 'lucide-react';
+import { BriefcaseBusiness, Check, Clapperboard, Gamepad2, GraduationCap, Mic, Music, Scissors, Trophy } from 'lucide-react';
 import { SmartVideo } from './Media.jsx';
 
+/* Examples only. Earned is always views divided by 1,000, times the pay. */
+const RATE = 3;
 const T = (id, label, Icon, clip, file, meta, outs) => ({ id, label, Icon, clip, file, meta, outs });
 const TABS = [
-  T('reels', 'Reels', Smartphone, 1, 'episode-42-master.mp4', '1920x1080 / 01:14:22', [['Instagram', 'instagram', '9:16', '00:34'], ['TikTok', 'tiktok', '9:16', '00:48'], ['Facebook', 'facebook', '9:16', '00:26']]),
-  T('shorts', 'Shorts', Clapperboard, 2, 'stream-vod-friday.mkv', '1920x1080 / 03:20:10', [['YouTube', 'youtube', '9:16', '00:26'], ['TikTok', 'tiktok', '9:16', '00:19'], ['X', 'x', '1:1', '00:15']]),
-  T('podcasts', 'Podcasts', Mic, 3, 'founder-chat-cam-a.mov', '3840x2160 / 00:52:18', [['LinkedIn', 'linkedin', '4:5', '00:42'], ['Instagram', 'instagram', '4:5', '00:55'], ['YouTube', 'youtube', '9:16', '00:38']]),
-  T('streams', 'Streams', Radio, 1, 'launch-livestream.mp4', '1280x720 / 02:05:44', [['Twitch', 'twitch', '16:9', '00:31'], ['YouTube', 'youtube', '9:16', '00:44'], ['Discord', 'discord', 'GIF', '00:12']]),
-  T('long', 'Long videos', Film, 2, 'course-module-03.mp4', '1920x1080 / 01:40:00', [['YouTube', 'youtube', '16:9', '06:15'], ['LinkedIn', 'linkedin', '1:1', '01:10'], ['Facebook', 'facebook', '4:5', '00:50']]),
-  T('gif', 'GIF loops', Repeat, 3, 'ui-walkthrough.webm', '1440x900 / 00:09:12', [['Discord', 'discord', 'GIF', '00:04'], ['Reddit', 'reddit', 'GIF', '00:05'], ['X', 'x', 'GIF', '00:06']]),
-  T('bulk', 'Bulk ZIP', Archive, 1, 'campaign-batch.zip', '3 clips selected', [['TikTok', 'tiktok', '9:16', 'MP4'], ['Instagram', 'instagram', '4:5', 'MP4'], ['Pinterest', 'pinterest', '9:16', 'MP4']])
+  T('podcasts', 'Podcasts', Mic, 1, 'My podcast, episode 42', '1 hour 14 minutes', [['Instagram', 'instagram', 48], ['TikTok', 'tiktok', 120], ['Facebook', 'facebook', 26]]),
+  T('streams', 'Streams', Gamepad2, 2, 'Friday night stream', '3 hours 20 minutes', [['YouTube', 'youtube', 64], ['TikTok', 'tiktok', 210], ['X', 'x', 18]]),
+  T('music', 'Music', Music, 3, 'New song, live version', '4 minutes', [['TikTok', 'tiktok', 95], ['Instagram', 'instagram', 52], ['YouTube', 'youtube', 31]]),
+  T('youtube', 'YouTube', Clapperboard, 1, 'My longest travel video', '42 minutes', [['TikTok', 'tiktok', 76], ['Instagram', 'instagram', 33], ['Facebook', 'facebook', 40]]),
+  T('business', 'Business', BriefcaseBusiness, 2, 'How I started my shop', '52 minutes', [['LinkedIn', 'linkedin', 14], ['YouTube', 'youtube', 45], ['X', 'x', 22]]),
+  T('sports', 'Sports', Trophy, 3, 'Sunday match, full game', '1 hour 40 minutes', [['TikTok', 'tiktok', 180], ['Instagram', 'instagram', 88], ['Threads', 'threads', 12]]),
+  T('lessons', 'Lessons', GraduationCap, 1, 'Cooking class, part 3', '1 hour 5 minutes', [['Pinterest', 'pinterest', 36], ['Facebook', 'facebook', 58], ['TikTok', 'tiktok', 70]])
 ];
 const ease = [0.22, 1, 0.36, 1];
 
@@ -30,7 +32,7 @@ export function Workflow() {
 
   return (
     <div className="ck-flow-frame">
-      <section className="ck-flow" aria-label="Workflow preview">
+      <section className="ck-flow" aria-label="Example campaign">
         <div className="ck-tabs" ref={strip} data-lenis-prevent-touch>
           {TABS.map(({ id, label, Icon }, i) => (
             <button key={id} type="button" aria-pressed={i === active} className={i === active ? 'on' : ''} onClick={() => setActive(i)}>
@@ -58,17 +60,18 @@ export function Workflow() {
             </div>
 
             <div className="ck-outs">
-              {tab.outs.map(([name, icon, ratio, len], i) => (
+              {tab.outs.map(([name, icon, k], i) => (
                 <motion.div key={name} className="ck-out" initial={{ opacity: 0, scale: 0.8, y: 14 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.12 + i * 0.09, ease }}>
                   <span className="ck-out-tag"><img src={`/icons/social/${icon}.svg`} alt="" />{name}</span>
-                  <span className="ck-out-img" style={{ backgroundImage: `url(/videos/clip-${tab.clip}.jpg)` }}><em>{ratio}</em></span>
-                  <span className="ck-out-meta">{len}</span>
-                  <motion.span className="ck-ok" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 20, delay: 0.5 + i * 0.14 }}><Check size={13} strokeWidth={3} />Done</motion.span>
+                  <span className="ck-out-img" style={{ backgroundImage: `url(/videos/clip-${tab.clip}.jpg)` }}><em>{k}K views</em></span>
+                  <span className="ck-out-meta">${k * RATE}</span>
+                  <motion.span className="ck-ok" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 20, delay: 0.5 + i * 0.14 }}><Check size={13} strokeWidth={3} />Paid</motion.span>
                 </motion.div>
               ))}
             </div>
           </motion.div>
         </AnimatePresence>
+        <p className="ck-flow-note">Example at ${RATE} for every 1,000 views</p>
       </section>
     </div>
   );

@@ -3,41 +3,26 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, ChevronDown, LogIn, Menu, Scissors, X, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { MODULES, USE_CASES } from '../data/catalog.js';
-import { COMPARISONS, CONVERSIONS, INTEGRATIONS, PLATFORMS, RESOURCES, compareLink } from '../data/site.js';
+import { COMPARISONS, INTEGRATIONS, PLATFORMS, RESOURCES, compareLink } from '../data/site.js';
 import { ChatWidget } from './ChatWidget.jsx';
 
-/* The offer ends at a fixed moment, so the countdown is the same for everyone and the bar removes itself. */
-const OFFER_ENDS = Date.parse('2027-01-02T00:00:00Z');
+/* The holiday bar removes itself on this date. */
+const HOLIDAY_ENDS = Date.parse('2027-01-02T00:00:00Z');
 
 const useCaseLink = (u) => ({ to: `/customers/${u.slug}`, name: u.title, short: u.shortDesc, Icon: u.Icon });
+const side = (s) => USE_CASES.filter((u) => u.side === s).map(useCaseLink);
+const features = (c) => MODULES.filter((m) => m.category === c).map((m) => ({ to: `/modules/${m.slug}`, name: m.name, short: m.shortDesc, Icon: m.Icon }));
 const MENUS = [
-  {
-    id: 'customers', label: 'Customers', width: 700,
-    cols: [{ links: USE_CASES.slice(0, 4).map(useCaseLink) }, { links: USE_CASES.slice(4).map(useCaseLink) }],
-    note: 'One workflow for each kind of video', all: ['/customers', 'All customers']
-  },
-  {
-    id: 'product', label: 'Product', width: 1040,
+  { id: 'customers', label: 'Customers', width: 700, cols: [{ title: 'Creators', links: side('creator') }, { title: 'Clippers', links: side('clipper') }], note: 'One side makes videos, the other clips them', all: ['/customers', 'See everyone'] },
+  { id: 'product', label: 'Product', width: 1040,
     cols: [
-      { title: 'Clip for', links: PLATFORMS.map((p) => ({ to: `/platforms/${p.slug}`, name: p.name, img: p.icon })), dense: true },
-      { title: 'Features', links: MODULES.slice(0, 6).map((m) => ({ to: `/modules/${m.slug}`, name: m.name, short: m.shortDesc, Icon: m.Icon })) },
-      { title: 'Popular routes', links: CONVERSIONS.map((c) => ({ to: `/convert/${c.slug}`, name: c.name, short: c.short, img: c.toIcon })) }
+      { title: 'Post clips on', links: PLATFORMS.map((p) => ({ to: `/platforms/${p.slug}`, name: p.name, img: p.icon })), dense: true },
+      { title: 'For clippers', links: features('For clippers') },
+      { title: 'For creators', links: [...features('For creators'), ...features('For everyone')] }
     ],
-    note: 'Every feature works on your own files', all: ['/modules', 'All features']
-  },
-  {
-    id: 'integrations', label: 'Integrations', width: 700,
-    cols: [
-      { title: 'Clip from your AI', links: INTEGRATIONS.slice(0, 2).map((i) => ({ to: `/integrations/${i.slug}`, ...i })) },
-      { title: 'For developers', links: INTEGRATIONS.slice(2).map((i) => ({ to: `/integrations/${i.slug}`, ...i })) }
-    ],
-    note: 'Connect the tools you already use', all: ['/integrations', 'All integrations']
-  },
-  {
-    id: 'resources', label: 'Resources', width: 740,
-    cols: [{ title: 'Learn', links: RESOURCES }, { title: 'Compare', links: COMPARISONS.map(compareLink) }],
-    note: 'Including when the other tool is better', all: ['/compare', 'All comparisons']
-  }
+    note: 'See who is paying right now', all: ['/campaigns', 'Open campaigns'] },
+  { id: 'integrations', label: 'Integrations', width: 700, cols: [{ title: 'Use it from your AI', links: INTEGRATIONS.slice(0, 2).map((i) => ({ to: `/integrations/${i.slug}`, ...i })) }, { title: 'For developers', links: INTEGRATIONS.slice(2).map((i) => ({ to: `/integrations/${i.slug}`, ...i })) }], note: 'Find work and send clips from a chat', all: ['/integrations', 'All integrations'] },
+  { id: 'resources', label: 'Resources', width: 740, cols: [{ title: 'Learn', links: RESOURCES }, { title: 'Compare', links: COMPARISONS.map(compareLink) }], note: 'Including when another way is better', all: ['/compare', 'All comparisons'] }
 ];
 
 const Tree = ({ x, s = 1 }) => (
@@ -53,19 +38,7 @@ const Grove = ({ side, house }) => (
   </svg>
 );
 
-const pad = (n) => String(n).padStart(2, '0');
-const PromoBar = memo(function PromoBar({ onEnd }) {
-  const [left, setLeft] = useState(() => OFFER_ENDS - Date.now());
-  useEffect(() => {
-    const id = setInterval(() => {
-      const next = OFFER_ENDS - Date.now();
-      if (next <= 0) onEnd();
-      else setLeft(next);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [onEnd]);
-  const units = [['d', left / 864e5], ['h', (left / 36e5) % 24], ['m', (left / 6e4) % 60], ['s', (left / 1000) % 60]];
-
+const PromoBar = memo(function PromoBar() {
   return (
     <div className="ck-promo">
       <span className="ck-lights" aria-hidden="true" /><span className="ck-lights ck-lights-b" aria-hidden="true" />
@@ -74,14 +47,8 @@ const PromoBar = memo(function PromoBar({ onEnd }) {
       <span className="ck-drift" aria-hidden="true" />
       <div className="ck-promo-in">
         <span className="ck-promo-tag">Christmas</span>
-        <span className="ck-promo-text"><b>3 months free</b> <span>on yearly plans</span></span>
-        <span className="ck-cd" role="timer" aria-label="Time left on the offer">
-          <small className="ck-cd-ends">Ends in</small>
-          {units.map(([u, v]) => (
-            <span className="ck-cd-u" key={u}>{pad(Math.floor(v)).split('').map((d, i) => <b key={`${i}${d}`}>{d}</b>)}<small>{u}</small></span>
-          ))}
-        </span>
-        <Link className="ck-claim" to="/pricing">Claim it <ArrowRight size={15} /></Link>
+        <span className="ck-promo-text"><b>Get paid to clip</b> <span>this holiday</span></span>
+        <Link className="ck-claim" to="/campaigns">Find campaigns <ArrowRight size={15} /></Link>
       </div>
     </div>
   );
@@ -119,7 +86,7 @@ function Nav() {
   const enter = (id) => mouse(() => { clearTimeout(timer.current); setOpen(id); });
   const leave = mouse(() => { timer.current = setTimeout(() => setOpen(null), 150); });
   const menu = MENUS.find((m) => m.id === open);
-  const start = user ? ['/app', 'Open studio'] : ['/signup', 'Start free'];
+  const start = user ? ['/app', 'Dashboard'] : ['/signup', 'Start free'];
 
   return (
     <div className="ck-nav-wrap" ref={ref} onPointerLeave={leave}>
@@ -173,19 +140,18 @@ function Nav() {
 }
 
 const FOOT = [
-  ['Clip for', PLATFORMS.map((p) => [`/platforms/${p.slug}`, p.name])],
-  ['Features', MODULES.map((m) => [`/modules/${m.slug}`, m.name])],
-  ['Customers', USE_CASES.map((u) => [`/customers/${u.slug}`, u.title])],
-  ['Routes', CONVERSIONS.map((c) => [`/convert/${c.slug}`, c.name])],
-  ['Resources', [...INTEGRATIONS.map((i) => [`/integrations/${i.slug}`, i.name]), ...RESOURCES.slice(0, 4).map((r) => [r.to, r.name]), ['/compare', 'Compare'], ['/how-it-works', 'How it works'], ['/pricing', 'Pricing']]]
+  ['Clippers', [['/campaigns', 'Open campaigns'], ...USE_CASES.filter((u) => u.side === 'clipper').map((u) => [`/customers/${u.slug}`, u.title])]],
+  ['Creators', USE_CASES.filter((u) => u.side === 'creator').map((u) => [`/customers/${u.slug}`, u.title])],
+  ['Product', MODULES.map((m) => [`/modules/${m.slug}`, m.name])],
+  ['Post clips on', [...PLATFORMS.map((p) => [`/platforms/${p.slug}`, p.name]), ['/convert', 'What to clip']]],
+  ['Resources', [...RESOURCES.map((r) => [r.to, r.name]), ['/integrations', 'Integrations'], ['/compare', 'Compare'], ['/pricing', 'Pricing']]]
 ];
 
 export function PublicLayout({ children }) {
-  const [promo, setPromo] = useState(() => OFFER_ENDS > Date.now());
-  const endPromo = useRef(() => setPromo(false)).current;
+  const promo = HOLIDAY_ENDS > Date.now();
   return (
     <div className={`po-page ck${promo ? ' has-promo' : ''}`}>
-      {promo && <PromoBar onEnd={endPromo} />}
+      {promo && <PromoBar />}
       <Nav />
       <main id="main">{children}</main>
       <footer className="ck-footer">

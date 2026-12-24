@@ -131,7 +131,7 @@
 .ck .po-final-cta { background: radial-gradient(600px 300px at 50% 0, #3893ff, transparent), var(--hero); }
 .ck .po-final-cta h2 { color: #fff; margin-bottom: 32px; }
 .ck .po-card, .ck .po-ruler-card { border-color: #e3edf8; border-radius: 24px; }
-.ck .po-rot-slot { background: var(--chip); border-radius: 0.2em; padding: 0; min-width: 7.6em; height: 1.2em; }
+.ck .po-rot-slot { background: var(--chip); border-radius: 0.2em; padding: 0; min-width: 5.5em; height: 1.2em; }
 .ck .po-rot-word { left: 0.2em; line-height: 1.16; }
 
 /* Page header */
@@ -422,3 +422,18 @@
 }
 .ck h1, .ck h2 { overflow-wrap: break-word; }
 @media (min-width: 1361px) and (max-width: 1620px) { .ck-grove-l { left: 6%; } .ck-grove-r { right: 6%; } }
+
+/* Marketplace pieces on the public site */
+.ck-flow-note { margin: 18px 0 0; text-align: center; font-size: 14px; color: var(--po-muted); }
+.ck-market { --paper: #fff; --line: #dfeaf6; --ink: #15191f; --text: #3c4652; --muted: #5d6671; --soft: #dcefff; --link: #006fe6; --head: "Urbanist Variable", "Inter", system-ui, sans-serif; --shadow-sm: 0 14px 32px rgba(20, 70, 140, .12); }
+.ck-market.ck-lift { position: relative; z-index: 2; } .ck-market .stack { padding: 18px; border-radius: 26px; background: #f3f8fe; border: 3px solid #fff; box-shadow: 0 18px 46px rgba(20, 70, 140, .1); }
+.ck-market .panel { border: 0; background: transparent; box-shadow: none; } .ck-market .input, .ck-market .select { min-height: 46px; border-radius: 13px; font-size: 16px; background: #fff; }
+.ck-earn { margin-top: 32px; } .ck-earn .po-ruler { cursor: ew-resize; touch-action: pan-y; } .ck-earn .po-ruler:focus-visible { outline: 3px solid #7cc0ff; outline-offset: 4px; }
+.ck-earn-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 26px; } .ck-earn-top > div:not(.ck-earn-pay) { min-width: 210px; } .ck-earn-top > div:last-child { text-align: right; } .ck-earn-top small { display: block; font-size: 14.5px; color: var(--po-muted); } .ck-earn-top b { font: 700 36px/1.2 "Urbanist Variable", sans-serif; color: var(--po-ink); font-variant-numeric: tabular-nums; } .ck-earn-top b.po-kpi-blue { color: #007bff; }
+.ck-plans { max-width: 900px; margin: 34px auto 0; } .ck-plans ul { display: grid; gap: 11px; margin: 6px 0 20px; padding: 0; list-style: none; } .ck-plans li { display: flex; align-items: center; gap: 9px; font-size: 16px; } .ck-plans li svg { color: #007bff; flex: none; } .ck-plans .po-price-card > :last-child { margin-top: auto; }
+a.po-test-card { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; transition: transform 0.2s; }
+@media (hover: hover) { a.po-test-card:hover { transform: translateY(-4px); } }
+@media (max-width: 760px) { .ck-earn-top { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .ck-earn-top > div:not(.ck-earn-pay) { min-width: 0; } .ck-earn-top .ck-earn-pay { grid-row: 2; grid-column: 1 / -1; } .ck-earn-top b { font-size: 25px; } }
+.ck-earn-pay { text-align: center; } .ck-earn-pay small { margin-bottom: 6px; } .ck-earn-pay .ck-seg { display: inline-flex; } .ck-earn-pay .ck-seg button { min-width: 62px; }
+.ck-out-img em { left: 6px; bottom: 50px; padding: 2px 7px; } .ck-out-meta { left: 6px; right: auto; bottom: 45px; padding: 2px 7px; border-radius: 7px; background: #007bff; text-shadow: none; }
+@media (max-width: 760px) { .ck-out-img em, .ck-out-meta { font-size: 11px; } }

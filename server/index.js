@@ -40,7 +40,8 @@ import {
   safeOutputExt,
   sanitizeFilename
 } from './services/ffmpeg.js';
-import { enqueueRenderJob, getQueueStats } from './services/queue.js';
+import { enqueueRenderJob, getQueueStats, resumeInterruptedJobs } from './services/queue.js';
+import { market } from './market.js';
 import { getWhatsAppConfig, saveWhatsAppConfig } from './integrations/whatsapp.js';
 
 const app = express();
@@ -199,10 +200,16 @@ app.get('/api/events', requireAuth, (req, res) => {
 const AVATAR_COLORS = ['#13294b', '#1d3a66', '#1f56b8', '#a8823c', '#2c4a52', '#3d4957'];
 
 app.post('/api/auth/signup', (req, res) => {
+  // The first account can always be created, so a new server is never locked out.
+  if (!CONFIG.signupsEnabled && db.prepare('SELECT 1 FROM users LIMIT 1').get()) {
+    return res.status(403).json({ error: 'Sign ups are closed. Ask the admin for an account.' });
+  }
   const name = String(req.body?.name || '').trim().slice(0, 80);
   const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 160);
   const password = String(req.body?.password || '');
-  const workspaceName = String(req.body?.workspaceName || '').trim().slice(0, 64) || `${name || 'Personal'} Workspace`;
+  const workspaceName = String(req.body?.workspaceName || '').trim().slice(0, 64) || 'My videos';
+
+  const accountType = req.body?.accountType === 'creator' ? 'creator' : 'clipper';
 
   if (!name) return res.status(400).json({ error: 'Name is required' });
   if (!email || !email.includes('@')) return res.status(400).json({ error: 'Valid email is required' });
@@ -215,9 +222,9 @@ app.post('/api/auth/signup', (req, res) => {
   const now = Date.now();
   const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
   db.prepare(`
-    INSERT INTO users (id, email, name, password_hash, role, avatar_color, created_at, updated_at)
-    VALUES (?, ?, ?, ?, 'user', ?, ?, ?)
-  `).run(userId, email, name, hashPassword(password), color, now, now);
+    INSERT INTO users (id, email, name, password_hash, role, avatar_color, account_type, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'user', ?, ?, ?, ?)
+  `).run(userId, email, name, hashPassword(password), color, accountType, now, now);
 
   const ws = createWorkspaceForUser(userId, workspaceName);
   const sess = createSession(userId, ws.id);
@@ -245,7 +252,7 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   const workspaces = getUserWorkspaces(row.id);
-  const activeWorkspace = workspaces[0] || createWorkspaceForUser(row.id, `${row.name} Workspace`);
+  const activeWorkspace = workspaces[0] || createWorkspaceForUser(row.id, 'My videos');
   const sess = createSession(row.id, activeWorkspace.id);
   setSessionCookie(res, sess.token);
 
@@ -286,13 +293,16 @@ app.patch('/api/auth/profile', requireAuth, (req, res) => {
     ? req.body.defaultFormat
     : req.auth.user.defaultFormat;
 
+  const accountType = ['creator', 'clipper'].includes(req.body?.accountType) ? req.body.accountType : req.auth.user.accountType;
+  const payoutNote = req.body?.payoutNote !== undefined ? String(req.body.payoutNote).trim().slice(0, 200) : req.auth.user.payoutNote;
+
   if (!name) return res.status(400).json({ error: 'Name cannot be empty' });
   const now = Date.now();
   db.prepare(`
     UPDATE users
-    SET name = ?, default_aspect = ?, default_quality = ?, default_format = ?, updated_at = ?
+    SET name = ?, default_aspect = ?, default_quality = ?, default_format = ?, account_type = ?, payout_note = ?, updated_at = ?
     WHERE id = ?
-  `).run(name, aspect, quality, format, now, req.auth.user.id);
+  `).run(name, aspect, quality, format, accountType, payoutNote, now, req.auth.user.id);
 
   const user = sanitizeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.auth.user.id));
   res.json({ user });
@@ -312,6 +322,9 @@ app.post('/api/auth/password', requireAuth, (req, res) => {
     .run(hashPassword(newPassword), Date.now(), req.auth.user.id);
   res.json({ ok: true });
 });
+
+/* ---------------- Marketplace ---------------- */
+app.use('/api', market);
 
 /* ---------------- Workspaces ---------------- */
 app.get('/api/workspaces', requireAuth, (req, res) => {
@@ -935,6 +948,8 @@ function getLanIp() {
 
 app.listen(CONFIG.port, CONFIG.host, async () => {
   const tools = await detectFfmpeg();
+  const resumed = resumeInterruptedJobs();
+  if (resumed) console.log(`Resumed ${resumed} interrupted render(s)`);
   const lan = getLanIp();
   console.log(`Clipy API running at http://localhost:${CONFIG.port}`);
   if (lan) console.log(`LAN URL: http://${lan}:${CONFIG.port}`);

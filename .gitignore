@@ -3,6 +3,9 @@ dist/
 /data/
 _refs/
 .env
+.env.*
+!.env.example
+!.env.production.example
 *.log
 *.db
 *.db-shm

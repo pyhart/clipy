@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-const RATIOS = { '9:16': 9 / 16, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 };
+const usd = (n) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const pos = (v) => Math.max(0, Number(v) || 0);
 const Num = ({ label, value, set, ...rest }) => <label className="ck-f"><span>{label}</span><input type="number" inputMode="decimal" min="0" value={value} onChange={(e) => set(e.target.value)} {...rest} /></label>;
 const Pick = ({ label, value, set, options }) => <div className="ck-f"><span>{label}</span><div className="ck-seg" role="group" aria-label={label}>{options.map((o) => <button key={o} type="button" aria-pressed={o === value} className={o === value ? 'on' : ''} onClick={() => set(o)}>{o}</button>)}</div></div>;
@@ -12,25 +12,21 @@ function CopyBtn({ text }) {
   return <button type="button" className="po-btn-blue" disabled={!text} onClick={() => navigator.clipboard?.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1500); }, () => {})}>{ok ? 'Copied' : 'Copy'}</button>;
 }
 
-function Aspect() {
-  const [w, setW] = useState(1920); const [h, setH] = useState(1080); const [r, setR] = useState('9:16');
-  const W = pos(w); const HH = pos(h); const t = RATIOS[r];
-  const even = (n) => Math.floor(n / 2) * 2;
-  const ok = W > 0 && HH > 0;
-  const cw = ok ? even(Math.min(W, HH * t)) : 0; const ch = ok ? even(Math.min(HH, W / t)) : 0;
+function Earnings() {
+  const [v, setV] = useState(50000); const [r, setR] = useState(3); const [n, setN] = useState(4); const [max, setMax] = useState('');
+  const one = Math.min((pos(v) / 1000) * pos(r), pos(max) || Infinity);
   return <>
-    <div className="ck-fs"><Num label="Width" value={w} set={setW} /><Num label="Height" value={h} set={setH} /><Pick label="Crop to" value={r} set={setR} options={Object.keys(RATIOS)} /></div>
-    {ok && <div className="ck-aspect" style={{ aspectRatio: W / HH, maxWidth: `min(100%, ${(320 * W) / HH}px)` }}><span style={{ width: `${(cw / W) * 100}%`, height: `${(ch / HH) * 100}%` }}>{r}</span></div>}
-    <Out rows={[['Kept area', `${cw} x ${ch}`], ['Picture kept', ok ? `${Math.round((cw * ch * 100) / (W * HH))}%` : '0%']]} />
+    <div className="ck-fs"><Num label="Views on one clip" value={v} set={setV} /><Num label="Pay per 1,000 views ($)" value={r} set={setR} step="0.1" /><Num label="Clips per week" value={n} set={setN} /><Num label="Most one clip can earn ($)" value={max} set={setMax} placeholder="No limit" /></div>
+    <Out rows={[['One clip', usd(one)], ['One week', usd(one * pos(n))], ['Four weeks', usd(one * pos(n) * 4)]]} />
   </>;
 }
 
-function Size() {
-  const [s, setS] = useState(45); const [v, setV] = useState(8); const [a, setA] = useState(128);
-  const mb = (pos(s) * (pos(v) * 1000 + pos(a))) / 8000;
+function Budget() {
+  const [b, setB] = useState(500); const [r, setR] = useState(3); const [v, setV] = useState(25000);
+  const total = pos(r) ? Math.floor((pos(b) / pos(r)) * 1000) : 0;
   return <>
-    <div className="ck-fs"><Num label="Length in seconds" value={s} set={setS} /><Num label="Video Mbps" value={v} set={setV} step="0.5" /><Num label="Audio kbps" value={a} set={setA} /></div>
-    <Out rows={[['Estimated size', `${mb.toFixed(1)} MB`], ['Ten clips', `${(mb * 10).toFixed(0)} MB`]]} />
+    <div className="ck-fs"><Num label="Budget ($)" value={b} set={setB} /><Num label="Pay per 1,000 views ($)" value={r} set={setR} step="0.1" /><Num label="Views you expect on one clip" value={v} set={setV} /></div>
+    <Out rows={[['Views you pay for', total.toLocaleString('en-US')], ['Clips needed', pos(v) ? Math.ceil(total / pos(v)).toLocaleString('en-US') : '0'], ['Cost of one clip', usd((pos(v) / 1000) * pos(r))]]} />
   </>;
 }
 
@@ -40,8 +36,8 @@ function Timecode() {
   const ok = parts.length <= 3 && parts.every((p) => /^\d+(\.\d+)?$/.test(p));
   const sec = ok ? parts.reduce((n, p) => n * 60 + Number(p), 0) : 0;
   return <>
-    <div className="ck-fs"><label className="ck-f"><span>Timecode or seconds</span><input value={t} aria-invalid={!ok} onChange={(e) => setT(e.target.value)} /></label><Pick label="Frame rate" value={fps} set={setFps} options={['24', '25', '30', '60']} /></div>
-    <Out rows={ok ? [['Seconds', String(Math.round(sec * 1000) / 1000)], ['Timecode', clock(sec)], ['Frame', Math.round(sec * fps).toLocaleString()]] : [['Try', '01:23 or 83.5']]} />
+    <div className="ck-fs"><label className="ck-f"><span>Time or seconds</span><input value={t} aria-invalid={!ok} onChange={(e) => setT(e.target.value)} /></label><Pick label="Frames per second" value={fps} set={setFps} options={['24', '25', '30', '60']} /></div>
+    <Out rows={ok ? [['Seconds', String(Math.round(sec * 1000) / 1000)], ['Time', clock(sec)], ['Frame', Math.round(sec * fps).toLocaleString()]] : [['Try', '01:23 or 83.5']]} />
   </>;
 }
 
@@ -77,4 +73,4 @@ function Planner() {
   </>;
 }
 
-export const TOOL_VIEWS = { 'aspect-ratio-calculator': Aspect, 'file-size-calculator': Size, 'timecode-converter': Timecode, 'caption-counter': Caption, 'hashtag-formatter': Tags, 'clip-planner': Planner };
+export const TOOL_VIEWS = { 'clip-earnings-calculator': Earnings, 'campaign-budget-calculator': Budget, 'time-converter': Timecode, 'caption-counter': Caption, 'hashtag-formatter': Tags, 'clip-planner': Planner };

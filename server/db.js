@@ -147,6 +147,11 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 `);
 
+/* Columns added after the first release, so older databases keep working. */
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+if (!userColumns.includes('account_type')) db.exec("ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'clipper'");
+if (!userColumns.includes('payout_note')) db.exec("ALTER TABLE users ADD COLUMN payout_note TEXT NOT NULL DEFAULT ''");
+
 export function newId(prefix = '') {
   const raw = crypto.randomBytes(8).toString('hex');
   return prefix ? `${prefix}_${raw}` : raw;
@@ -167,6 +172,8 @@ export function sanitizeUser(row) {
     email: row.email,
     name: row.name,
     role: row.role,
+    accountType: row.account_type,
+    payoutNote: row.payout_note,
     avatarColor: row.avatar_color,
     defaultAspect: row.default_aspect,
     defaultQuality: row.default_quality,

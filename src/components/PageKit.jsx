@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 export function useTitle(title) {
   useEffect(() => {
-    document.title = title ? `${title} | Clipy` : 'Clipy | Video Clipping Platform';
+    document.title = title ? `${title} | Clipy` : 'Clipy | Get paid to clip videos';
   }, [title]);
 }
 
@@ -34,12 +34,12 @@ export const Heading = ({ children, chip, after }) => (
   <Reveal><h2 className="po-sec-h">{children} {chip && <span className="accent">{chip}</span>}{after ? ` ${after}` : ''}</h2></Reveal>
 );
 
-export function Cta({ text, to }) {
+export function Cta({ text, to, as = 'clipper' }) {
   const { user } = useAuth();
-  return <ShineButton to={to || (user ? '/app/studio' : '/signup')} variant="blue" primaryText={user ? 'Open studio' : text || 'Start free trial'} hoverText="Set up in 3 minutes" />;
+  return <ShineButton to={to || (user ? '/app' : `/signup?as=${as}`)} variant="blue" primaryText={user && !to ? 'Open my dashboard' : text || (as === 'creator' ? 'Post a campaign' : 'Start earning')} hoverText="It is free to join" />;
 }
 
-export function Page({ title, children, cta = ['Clip once.', 'We do the rest.'] }) {
+export function Page({ title, children, cta = ['Clip videos.', 'Get paid.'] }) {
   const { user } = useAuth();
   useTitle(title);
   return (
@@ -49,7 +49,7 @@ export function Page({ title, children, cta = ['Clip once.', 'We do the rest.'] 
         <div className="po-wrap">
           <Reveal className="po-final-cta">
             <h2>{cta[0]} <span className="ck-glass">{cta[1]}</span></h2>
-            <ShineButton to={user ? '/app/studio' : '/signup'} variant="white" primaryText={user ? 'Open studio' : 'Start free trial'} hoverText="Set up in 3 minutes" />
+            <ShineButton to={user ? '/app' : '/signup'} variant="white" primaryText={user ? 'Open my dashboard' : 'Start free'} hoverText="It is free to join" />
           </Reveal>
         </div>
       )}
@@ -113,19 +113,5 @@ export function CodeBox({ name, code }) {
   };
   return (
     <div className="ck-code"><div><span>{name}</span><button type="button" onClick={copy}>{done ? <Check size={14} /> : <Copy size={14} />}{done ? 'Copied' : 'Copy'}</button></div><pre>{code}</pre></div>
-  );
-}
-
-/* A widescreen frame with the part that survives the crop left bright. */
-export function CropPreview({ ratio, clip = 1, from = '16:9' }) {
-  const n = (r) => { const [w, h] = r.split(':').map(Number); return w / h; };
-  const src = n(from);
-  const out = n(ratio);
-  const w = Math.min(1, out / src) * 100;
-  const h = Math.min(1, src / out) * 100;
-  return (
-    <div className="ck-crop" style={{ aspectRatio: src, backgroundImage: `url(/videos/clip-${clip}.jpg)` }}>
-      <motion.span initial={{ width: '100%', height: '100%' }} whileInView={{ width: `${w}%`, height: `${h}%` }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.9, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}><b>{ratio}</b></motion.span>
-    </div>
   );
 }

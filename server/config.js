@@ -45,6 +45,8 @@ export const CONFIG = {
   maxUploadBytes: Number(process.env.MAX_UPLOAD_MB || 2048) * 1024 * 1024,
   renderConcurrency: Math.max(1, Number(process.env.RENDER_CONCURRENCY || 2)),
   sessionDays: Math.max(1, Number(process.env.SESSION_DAYS || 30)),
+  signupsEnabled: String(process.env.SIGNUPS_ENABLED || 'true').toLowerCase() !== 'false',
+  cookieSecure: String(process.env.COOKIE_SECURE || 'false').toLowerCase() === 'true',
   whatsappEnabled: String(process.env.WHATSAPP_ENABLED || 'false').toLowerCase() === 'true',
   whatsappVerifyToken: process.env.WHATSAPP_VERIFY_TOKEN || '',
   cookieName: 'clipy_sid'

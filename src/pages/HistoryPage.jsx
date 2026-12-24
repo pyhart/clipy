@@ -33,7 +33,7 @@ export function HistoryPage() {
       ) : jobs.length === 0 ? (
         <div className="empty-box">
           <Clock size={28} strokeWidth={1.5} />
-          <div>No render jobs yet</div>
+          <div>Nothing here yet</div>
         </div>
       ) : (
         <div className="table-wrap">

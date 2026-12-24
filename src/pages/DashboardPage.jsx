@@ -1,168 +1,48 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
-import { ArrowRight, Download, Film, Scissors, Upload } from 'lucide-react';
-import { apiRequest } from '../lib/api.js';
-import { formatBytes, formatDurationShort, stateLabelText } from '../lib/format.js';
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Megaphone, Plus, Search, Wallet } from 'lucide-react';
+import { money, views } from '../lib/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { CampaignCard, ClipList, Empty, Kpis, useApi } from './MarketPages.jsx';
+
+const More = ({ to, children }) => <Link to={to} className="btn btn-ghost btn-sm">{children}<ArrowRight size={14} /></Link>;
+const Hello = ({ name, children }) => (
+  <section className="app-hello"><h2>Welcome, <span className="ck-glass">{(name || 'there').split(' ')[0]}</span></h2><div className="app-hello-act">{children}</div></section>
+);
+
+function CreatorHome({ user }) {
+  const { data } = useApi('/api/my/campaigns');
+  const list = data?.campaigns || [];
+  const sum = (k) => list.reduce((n, c) => n + c[k], 0);
+  return <>
+    <Hello name={user.name}><Link className="btn btn-white" to="/app/campaigns/new"><Plus size={18} />New campaign</Link><Link className="btn btn-deep" to="/app/my-campaigns"><Megaphone size={18} />My campaigns</Link></Hello>
+    <Kpis items={[['Views from clips', views(sum('views'))], ['Earned by clippers', money(sum('spent'))], ['Clips to review', views(sum('pending'))], ['Open campaigns', list.filter((c) => c.status === 'active').length]]} />
+    <section className="panel"><div className="panel-head"><h2>My campaigns</h2><More to="/app/my-campaigns">View all</More></div>
+      {list.length ? <div className="panel-body mk-grid">{list.slice(0, 6).map((c) => <CampaignCard key={c.id} c={c} cta="Open" />)}</div> : <Empty Icon={Megaphone} text="Post a campaign and clippers can start"><Link className="btn btn-primary btn-sm" to="/app/campaigns/new">New campaign</Link></Empty>}
+    </section>
+  </>;
+}
+
+function ClipperHome({ user }) {
+  const { data } = useApi('/api/my/submissions');
+  const { data: open } = useApi('/api/campaigns');
+  const t = data?.totals || {};
+  const clips = data?.submissions || [];
+  const list = open?.campaigns || [];
+  return <>
+    <Hello name={user.name}><Link className="btn btn-white" to="/app/campaigns"><Search size={18} />Find campaigns</Link><Link className="btn btn-deep" to="/app/earnings"><Wallet size={18} />My earnings</Link></Hello>
+    <Kpis items={[['Total earned', money(t.earned)], ['Waiting to be paid', money(t.owed)], ['Views', views(t.views)], ['Clips in review', views(t.pending)]]} />
+    <section className="panel"><div className="panel-head"><h2>New campaigns</h2><More to="/app/campaigns">View all</More></div>
+      {list.length ? <div className="panel-body mk-grid">{list.slice(0, 3).map((c) => <CampaignCard key={c.id} c={c} />)}</div> : <Empty Icon={Megaphone} text="No open campaigns right now" />}
+    </section>
+    <section className="panel"><div className="panel-head"><h2>My clips</h2><More to="/app/earnings">View all</More></div>
+      {clips.length ? <ClipList rows={clips.slice(0, 5)} /> : <Empty Icon={Wallet} text="Send a clip to start earning" />}
+    </section>
+  </>;
+}
 
 export function DashboardPage() {
-  const { activeWorkspace } = useAuth();
-  const { sseTick } = useOutletContext() || {};
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await apiRequest('/api/dashboard');
-      setData(res);
-    } catch {
-      setData(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load, activeWorkspace?.id, sseTick]);
-
-  const stats = data?.stats || {};
-
-  return (
-    <div className="stack" style={{ gap: 22 }}>
-      <div className="kpi-grid" style={{ marginBottom: 0 }}>
-        <div className="kpi-card">
-          <span className="kpi-label">Sources</span>
-          <span className="kpi-value">{loading ? '-' : stats.sourceCount || 0}</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Clips</span>
-          <span className="kpi-value">{loading ? '-' : stats.clipCount || 0}</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Completed</span>
-          <span className="kpi-value">{loading ? '-' : stats.doneCount || 0}</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Export size</span>
-          <span className="kpi-value">{loading ? '-' : formatBytes(stats.totalExportBytes || 0)}</span>
-        </div>
-      </div>
-
-      <div className="panel">
-        <div className="panel-head">
-          <h2>Recent clips</h2>
-          <Link to="/app/clips" className="btn btn-ghost btn-sm">
-            <span>View all</span>
-            <ArrowRight size={14} />
-          </Link>
-        </div>
-        {(!data?.recentClips || data.recentClips.length === 0) ? (
-          <div className="empty-box">
-            <Scissors size={28} strokeWidth={1.5} />
-            <div>No clips yet</div>
-            <Link to="/app/studio" className="btn btn-primary btn-sm">Open studio</Link>
-          </div>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Clip</th>
-                  <th>Source</th>
-                  <th>Duration</th>
-                  <th>Format</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.recentClips.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <div className="row" style={{ gap: 10 }}>
-                        {c.thumbUrl ? (
-                          <img className="thumb-sm" src={c.thumbUrl} alt="" />
-                        ) : (
-                          <span className="thumb-sm" />
-                        )}
-                        <strong style={{ color: 'var(--ink)' }}>{c.title}</strong>
-                      </div>
-                    </td>
-                    <td className="muted">{c.sourceTitle || '-'}</td>
-                    <td style={{ fontVariantNumeric: 'tabular-nums' }}>{formatDurationShort(c.duration)}</td>
-                    <td style={{ textTransform: 'uppercase', fontSize: 12 }}>{c.outputFormat}</td>
-                    <td>
-                      <span className={`state-label ${c.status}`}>
-                        <span className="state-dot" />
-                        {stateLabelText(c.status)}
-                        {(c.status === 'rendering' || c.status === 'queued') ? ` ${c.progress}%` : ''}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      {c.status === 'done' ? (
-                        <a className="btn btn-secondary btn-sm" href={c.downloadUrl}>
-                          <Download size={13} />
-                          <span>Download</span>
-                        </a>
-                      ) : (
-                        <Link className="btn btn-ghost btn-sm" to={`/app/studio?source=${c.sourceId}&clip=${c.id}`}>
-                          Edit
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      <div className="panel">
-        <div className="panel-head">
-          <h2>Recent sources</h2>
-          <Link to="/app/sources" className="btn btn-ghost btn-sm">
-            <span>Manage sources</span>
-            <ArrowRight size={14} />
-          </Link>
-        </div>
-        <div className="panel-body">
-          {(!data?.recentSources || data.recentSources.length === 0) ? (
-            <div className="empty-box">
-              <Upload size={28} strokeWidth={1.5} />
-              <div>No videos uploaded</div>
-              <Link to="/app/sources" className="btn btn-secondary btn-sm">Upload video</Link>
-            </div>
-          ) : (
-            <div className="media-grid">
-              {data.recentSources.map((s) => (
-                <div className="media-card" key={s.id}>
-                  <div className="media-card-thumb">
-                    {s.thumbUrl ? <img src={s.thumbUrl} alt="" /> : null}
-                    <span className="media-dur">{formatDurationShort(s.duration)}</span>
-                  </div>
-                  <div className="media-card-body">
-                    <h3 className="media-card-title">{s.title}</h3>
-                    <div className="media-card-meta">
-                      {s.width && s.height ? `${s.width}x${s.height}` : ''} {s.fileSize ? `${formatBytes(s.fileSize)}` : ''}
-                    </div>
-                  </div>
-                  <div className="media-card-actions">
-                    <span className="muted" style={{ fontSize: 12 }}>
-                      <Film size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
-                      {s.clipCount} clips
-                    </span>
-                    <Link className="btn btn-primary btn-sm" to={`/app/studio?source=${s.id}`}>
-                      Clip
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  const { user } = useAuth();
+  const Home = user.accountType === 'creator' ? CreatorHome : ClipperHome;
+  return <div className="stack" style={{ gap: 22 }}><Home user={user} /></div>;
 }

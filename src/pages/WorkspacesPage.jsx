@@ -19,7 +19,7 @@ export function WorkspacesPage() {
       setWorkspaces(data.workspaces || []);
       setActiveWorkspace(data.activeWorkspace || null);
       setName('');
-      push('Workspace created');
+      push('Folder created');
     } catch (err) {
       push(err.message, 'error');
     } finally {
@@ -28,12 +28,12 @@ export function WorkspacesPage() {
   };
 
   const handleDelete = async (ws) => {
-    if (!window.confirm(`Delete workspace "${ws.name}" and its media?`)) return;
+    if (!window.confirm(`Delete folder "${ws.name}" and the videos in it?`)) return;
     try {
       const data = await apiRequest(`/api/workspaces/${ws.id}`, { method: 'DELETE' });
       setWorkspaces(data.workspaces || []);
       setActiveWorkspace(data.activeWorkspace || null);
-      push('Workspace deleted');
+      push('Folder deleted');
     } catch (err) {
       push(err.message, 'error');
     }
@@ -42,11 +42,11 @@ export function WorkspacesPage() {
   return (
     <div className="stack" style={{ gap: 20, maxWidth: 820 }}>
       <form className="panel" onSubmit={handleCreate}>
-        <div className="panel-head"><h2>Create workspace</h2></div>
+        <div className="panel-head"><h2>New folder</h2></div>
         <div className="panel-body row">
           <input
             className="input"
-            placeholder="Workspace name"
+            placeholder="Folder name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -58,13 +58,13 @@ export function WorkspacesPage() {
       </form>
 
       <div className="panel">
-        <div className="panel-head"><h2>Workspaces</h2></div>
+        <div className="panel-head"><h2>Folders</h2></div>
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Sources</th>
+                <th>Videos</th>
                 <th>Clips</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
@@ -87,7 +87,7 @@ export function WorkspacesPage() {
                           className="btn btn-secondary btn-sm"
                           onClick={async () => {
                             await switchWorkspace(ws.id);
-                            push('Workspace switched');
+                            push('Folder switched');
                           }}
                         >
                           Switch
@@ -97,7 +97,7 @@ export function WorkspacesPage() {
                         <button
                           type="button"
                           className="btn btn-ghost btn-icon"
-                          aria-label="Delete workspace"
+                          aria-label="Delete folder"
                           onClick={() => handleDelete(ws)}
                         >
                           <Trash2 size={14} />

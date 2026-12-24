@@ -13,7 +13,7 @@ const toolCard = (t) => ({ to: `/tools/${t.slug}`, ...t });
 export function BlogPage() {
   return (
     <Page title="Blog">
-      <PageHero title="Notes on" chip="clipping" />
+      <PageHero title="Tips for" chip="clippers" />
       <div className="po-wrap"><Cards lift cols={2} items={POSTS.map(postCard)} /></div>
       <div className="ck-gap" />
     </Page>
@@ -40,7 +40,7 @@ export function PostPage() {
 export function ToolsPage() {
   return (
     <Page title="Free tools">
-      <PageHero title="Free video" chip="tools" stickers />
+      <PageHero title="Free" chip="tools" stickers />
       <div className="po-wrap"><Cards lift items={TOOLS.map(toolCard)} /></div>
       <div className="ck-gap" />
     </Page>
@@ -77,32 +77,11 @@ export function HelpPage() {
   );
 }
 
-const RATE = 0.3;
-const PRICE = 19;
-export function AffiliatePage() {
-  const [people, setPeople] = useState(25);
-  const month = people * PRICE * RATE;
-  return (
-    <Page title="Affiliate program">
-      <PageHero title="Clipy affiliate" chip="program" />
-      <div className="po-wrap ck-lift">
-        <div className="ck-panel ck-aff">
-          <label><span>Paying referrals<b>{people}</b></span><input type="range" min="1" max="200" value={people} onChange={(e) => setPeople(Number(e.target.value))} /></label>
-          <div><small>Per month</small><b>${Math.round(month).toLocaleString()}</b></div>
-          <div><small>Per year</small><b>${Math.round(month * 12).toLocaleString()}</b></div>
-          <p>Estimate based on a planned 30% share of the $19 Creator plan. Applications are not open yet.</p>
-        </div>
-      </div>
-      <Sec><Heading>Questions</Heading><Faq items={[['When does it open?', 'There is no date yet. The rate and terms may change before launch.'], ['Who will it be for?', 'Creators, editors and agencies who recommend tools to people who work with video.'], ['Can I use Clipy in the meantime?', 'Yes. The Personal plan is free and self hosted.']]} /></Sec>
-    </Page>
-  );
-}
-
 const Mark = ({ v }) => (v === true ? <Check size={20} className="yes" aria-label="Yes" /> : v === false ? <Minus size={20} className="no" aria-label="No" /> : v);
 export function ComparePage() {
   return (
     <Page title="Compare">
-      <PageHero title="Clipy, side by" chip="side" />
+      <PageHero title="Is Clipy right for" chip="you?" />
       <div className="po-wrap"><Cards lift items={COMPARISONS.map((c) => ({ ...compareLink(c), short: c.kind, cta: 'Compare' }))} /></div>
       <div className="ck-gap" />
     </Page>
@@ -114,18 +93,18 @@ export function CompareDetailPage() {
   const c = COMPARISONS.find((x) => x.slug === slug);
   if (!c) return <Navigate to="/compare" replace />;
   return (
-    <Page title={`${c.name} vs Clipy`}>
+    <Page title={`${c.name} or Clipy`}>
       <section className="ck-split">
         <div className="po-wrap">
-          <div><h1 className="ck-rise"><span className="accent">{c.name}</span> vs Clipy</h1><div className="ck-rise" style={{ '--d': '100ms' }}><Cta /></div></div>
-          <Reveal className="ck-panel ck-vs"><div><span>{c.name[0]}</span><b>{c.name}</b><small>{c.kind}</small></div><i>vs</i><div><span className="us"><Scissors size={30} /></span><b>Clipy</b><small>Self hosted clipper</small></div></Reveal>
+          <div><h1 className="ck-rise"><span className="accent">{c.name}</span> or Clipy</h1><div className="ck-rise" style={{ '--d': '100ms' }}><Cta as="creator" /></div></div>
+          <Reveal className="ck-panel ck-vs"><div><span>{c.name[0]}</span><b>{c.name}</b><small>{c.kind}</small></div><i>or</i><div><span className="us"><Scissors size={30} /></span><b>Clipy</b><small>Many clippers, paid by views</small></div></Reveal>
         </div>
       </section>
-      <Sec><Heading chip="compared">Features</Heading>
+      <Sec><Heading chip="side">Side by</Heading>
         <Reveal className="ck-table"><table><thead><tr><th /><th>{c.name}</th><th>Clipy</th></tr></thead><tbody>{c.rows.map(([k, a, b]) => <tr key={k}><th scope="row">{k}</th><td><Mark v={a} /></td><td><Mark v={b} /></td></tr>)}</tbody></table></Reveal>
       </Sec>
       <Sec><Heading chip="choose">Which to</Heading>
-        <div className="po-bento-2">{[[c.name, c.them], ['Clipy', c.us]].map(([name, list]) => <Reveal key={name} className={`po-card ck-pick${name === 'Clipy' ? ' us' : ''}`}><b>Pick {name} if</b><ul>{list.map((l) => <li key={l}><Check size={18} />{l}</li>)}</ul></Reveal>)}</div>
+        <div className="po-bento-2">{[[c.name, c.them], ['Clipy', c.us]].map(([name, list]) => <Reveal key={name} className={`po-card ck-pick${name === 'Clipy' ? ' us' : ''}`}><b>{name === 'Clipy' ? 'Pick Clipy if' : `${name} is better if`}</b><ul>{list.map((l) => <li key={l}><Check size={18} />{l}</li>)}</ul></Reveal>)}</div>
       </Sec>
       <Sec><Heading chip="compare">Also</Heading><Cards cols={2} items={COMPARISONS.filter((x) => x !== c).map((x) => ({ ...compareLink(x), short: x.kind, cta: 'Compare' }))} /></Sec>
     </Page>
