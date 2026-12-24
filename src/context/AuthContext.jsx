@@ -28,11 +28,12 @@ export function AuthProvider({ children }) {
     refresh();
   }, [refresh]);
 
-  const login = async (email, password) => {
+  const login = async (email, password, code) => {
     const data = await apiRequest('/api/auth/login', {
       method: 'POST',
-      body: { email, password }
+      body: { email, password, code }
     });
+    if (data.needCode) return data;
     setUser(data.user);
     setWorkspaces(data.workspaces || []);
     setActiveWorkspace(data.activeWorkspace || null);

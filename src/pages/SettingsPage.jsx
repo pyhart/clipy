@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { site } from '../editable/site.js';
 import { formatDate } from '../lib/format.js';
 import { useApi } from './MarketPages.jsx';
+import { TwoStep } from '../components/TwoStep.jsx';
 import { useForm } from './AccountPages.jsx';
 
 /* The browser and system, read from what the browser says about itself. */
@@ -174,6 +175,7 @@ export function SettingsPage() {
           </div>
         </div>
       </form>
+      <TwoStep />
       <Devices />
     </div>
   );

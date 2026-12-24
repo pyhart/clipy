@@ -91,6 +91,7 @@ Run these in the project folder on the server.
 | `npm run admin -- make-admin <email>` | Gives an account the admin panel |
 | `npm run admin -- remove-admin <email>` | Takes the admin panel away |
 | `npm run admin -- reset-password <email>` | Prints a new temporary password and signs out every device |
+| `npm run admin -- two-step-off <email>` | Turns off two step login for someone who lost their phone and backup codes. **People** has a button for it too |
 | `npm run admin -- delete-user <email>` | Shows what would be deleted. Add `--yes` to do it |
 | `npm run admin -- stats` | Open campaigns, clips to review, clips to pay, storage used |
 | `npm run admin -- backup` | Copies the database while Clipy is running |
@@ -188,7 +189,7 @@ Send `Authorization: Bearer <token>` from `POST /api/auth/login`, or use the log
 - **Automatic view counts.** The creator types in the views, and an admin can correct them. Reading them automatically needs approval from each app.
 - **Taxes and identity checks.** Holding money for other people has legal rules in most countries. Ask a local expert before you take real payments.
 - **Disputes.** People write to support. There is no dispute screen.
-- **Two step login, and deleting your own account.** See [Things a site needs](MUST_HAVE.md) for the full list.
+- **Deleting your own account.** See [Things a site needs](MUST_HAVE.md) for the full list.
 
 ## Safety
 
@@ -196,6 +197,7 @@ Send `Authorization: Bearer <token>` from `POST /api/auth/login`, or use the log
 | --- | --- |
 | Passwords | Saved with scrypt. At least 8 characters |
 | Login tokens and email links | Only a SHA-256 fingerprint is saved (`server/keys.js`) |
+| Two step login | Optional, in Settings. Codes from any authenticator app, each works once. 10 wrong codes stop logins for 15 minutes (`server/twostep.js`) |
 | Wrong passwords | 10 from one place or 60 for one account stop logins to it for 15 minutes |
 | Requests from one address | 900 a minute, 20 sign ups, 10 password links and 5 support messages an hour (`server/security.js`) |
 | Other websites | Changes sent from another website are refused, and a content policy blocks foreign scripts |

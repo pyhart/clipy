@@ -156,6 +156,7 @@ if (!userColumns.includes('payout_note')) db.exec("ALTER TABLE users ADD COLUMN 
 if (!userColumns.includes('suspended')) db.exec('ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0');
 if (!userColumns.includes('verified')) db.exec('ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0');
 if (!userColumns.includes('email_notices')) db.exec('ALTER TABLE users ADD COLUMN email_notices INTEGER NOT NULL DEFAULT 1');
+for (const [name, type] of [['totp_secret', "TEXT NOT NULL DEFAULT ''"], ['totp_new', "TEXT NOT NULL DEFAULT ''"], ['totp_step', 'INTEGER NOT NULL DEFAULT 0']]) if (!userColumns.includes(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
 const sessionColumns = db.prepare('PRAGMA table_info(sessions)').all().map((c) => c.name);
 if (!sessionColumns.includes('agent')) db.exec("ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT ''");
 if (!sessionColumns.includes('seen_at')) db.exec('ALTER TABLE sessions ADD COLUMN seen_at INTEGER NOT NULL DEFAULT 0');
@@ -163,6 +164,7 @@ if (!sessionColumns.includes('seen_at')) db.exec('ALTER TABLE sessions ADD COLUM
 for (const { token } of db.prepare("SELECT token FROM sessions WHERE token NOT LIKE 'h:%'").all()) db.prepare('UPDATE sessions SET token = ? WHERE token = ?').run(keyOf(token), token);
 db.exec(`
   CREATE TABLE IF NOT EXISTS auth_links (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, expires_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS backup_codes (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, hash TEXT NOT NULL, PRIMARY KEY (user_id, hash));
   CREATE TABLE IF NOT EXISTS support (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, message TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
 `);
 
@@ -179,6 +181,11 @@ export function slugify(text) {
     .slice(0, 48) || 'workspace';
 }
 
+export function twoStepOff(userId) {
+  db.prepare("UPDATE users SET totp_secret = '', totp_new = '', totp_step = 0 WHERE id = ?").run(userId);
+  db.prepare('DELETE FROM backup_codes WHERE user_id = ?').run(userId);
+}
+
 export function sanitizeUser(row) {
   if (!row) return null;
   return {
@@ -190,6 +197,7 @@ export function sanitizeUser(row) {
     payoutNote: row.payout_note,
     verified: Boolean(row.verified),
     emailNotices: Boolean(row.email_notices),
+    twoStep: Boolean(row.totp_secret),
     avatarColor: row.avatar_color,
     defaultAspect: row.default_aspect,
     defaultQuality: row.default_quality,

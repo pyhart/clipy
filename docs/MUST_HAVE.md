@@ -12,6 +12,8 @@ The small things that are easy to forget, in plain words. The first part is done
 
 **Login safety.** Passwords and login tokens are never saved in a readable form, so a stolen copy of the database does not let anyone log in. People see where they are logged in and can log out the other places. Changing the email needs the password.
 
+**Two step login.** Anyone can turn it on in Settings, and nobody has to. Logging in then needs a code from a phone app as well. Eight backup codes help when the phone is lost. Admins control the money, so they should turn it on.
+
 **Limits.** Too many requests, wrong passwords, sign ups or support messages from one place are stopped for a while. One account can only store 20 GB.
 
 **Attacks from other websites.** Other websites cannot act with the login of your visitors, load their code into your pages or show your site inside theirs.
@@ -37,8 +39,6 @@ The small things that are easy to forget, in plain words. The first part is done
 **Backups in another place.** The daily copy is on the same server and has no videos in it. Copy the whole data folder to another place each day, and try once to restore it.
 
 ## Should be added next
-
-**Two step login for admins.** An admin can move money, so a password alone is thin. A code from a phone app should be asked as well.
 
 **Delete my account and download my data.** Many privacy laws ask for both. Today an admin has to do it by hand.
 

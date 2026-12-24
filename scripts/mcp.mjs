@@ -9,7 +9,9 @@ async function api(path, { method = 'GET', body } = {}) {
   if (!token && path !== '/api/auth/login') {
     const { CLIPY_EMAIL: email, CLIPY_PASSWORD: password } = process.env;
     if (!email || !password) throw new Error('Set CLIPY_TOKEN, or CLIPY_EMAIL and CLIPY_PASSWORD.');
-    token = (await api('/api/auth/login', { method: 'POST', body: { email, password } })).token;
+    const login = await api('/api/auth/login', { method: 'POST', body: { email, password } });
+    if (login.needCode) throw new Error('This account uses two step login. Set CLIPY_TOKEN instead of the password.');
+    token = login.token;
   }
   const res = await fetch(BASE + path, {
     method,

@@ -5,7 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { CLIPS_DIR, DATA_DIR, THUMBS_DIR, UPLOADS_DIR } from '../server/config.js';
 import { hashPassword } from '../server/auth.js';
-import { createWorkspaceForUser, db, newId } from '../server/db.js';
+import { createWorkspaceForUser, db, newId, twoStepOff } from '../server/db.js';
 import '../server/market.js';
 
 const [command, ...args] = process.argv.slice(2);
@@ -43,6 +43,11 @@ const COMMANDS = {
     db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hashPassword(password), Date.now(), user.id);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
     console.log(`Temporary password for ${user.email}: ${password}\nEvery device was signed out.`);
+  },
+  'two-step-off'([email]) {
+    const user = findUser(email);
+    twoStepOff(user.id);
+    console.log(`Two step login is off for ${user.email}.`);
   },
   'make-admin'([email]) {
     const user = findUser(email);
@@ -88,6 +93,7 @@ if (!COMMANDS[command]) {
   make-admin <email>             Let an account confirm payments and send payouts
   remove-admin <email>           Take that right away
   reset-password <email>         Set a temporary password and sign out every device
+  two-step-off <email>           Turn off two step login for someone who lost their phone
   delete-user <email> --yes      Delete an account with its videos and clips
   stats                          Show totals and disk use
   backup                         Save a copy of the database`);

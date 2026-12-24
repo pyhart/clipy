@@ -23,7 +23,7 @@ Clipy connects content creators with people who clip videos.
 - Online payments with Stripe, PayPal and Razorpay, plus your own bank details or payment links
 - Campaigns with a hard budget, a limit per clip and a fewest views rule
 - Clip review, earnings, payouts and notifications
-- Email, forgot password, email checks, a support form and a list of logged in devices
+- Email, forgot password, optional two step login, email checks, a support form and a list of logged in devices
 - Limits against floods and password guessing, and a daily copy of the database
 - Free clip editor in the browser
 - AI connection (MCP) and an API

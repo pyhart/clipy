@@ -5,7 +5,7 @@ import express from 'express';
 import multer from 'multer';
 import { hashPassword, requireAuth } from './auth.js';
 import { CONFIG, DATA_DIR } from './config.js';
-import { db, newId } from './db.js';
+import { db, newId, twoStepOff } from './db.js';
 import { mailLater, mailReady } from './mail.js';
 import { broadcast, dropClients } from './services/events.js';
 
@@ -169,10 +169,10 @@ site.post('/admin/files', upload.single('file'), route((req, res) => {
 }));
 
 site.get('/admin/users', route((_req, res) => {
-  res.json({ users: db.prepare(`SELECT u.id, u.name, u.email, u.role, u.account_type AS accountType, u.suspended, u.created_at AS createdAt,
+  res.json({ users: db.prepare(`SELECT u.id, u.name, u.email, u.role, u.account_type AS accountType, u.suspended, u.totp_secret <> '' AS twoStep, u.created_at AS createdAt,
     (SELECT COUNT(*) FROM campaigns c WHERE c.owner_id = u.id) AS campaigns, (SELECT COUNT(*) FROM submissions s WHERE s.user_id = u.id) AS clips,
     (SELECT COALESCE(SUM(amount_cents), 0) / 100.0 FROM submissions s WHERE s.user_id = u.id AND s.status = 'approved') AS earned
-    FROM users u ORDER BY u.created_at DESC`).all().map((u) => ({ ...u, suspended: Boolean(u.suspended) })) });
+    FROM users u ORDER BY u.created_at DESC`).all().map((u) => ({ ...u, suspended: Boolean(u.suspended), twoStep: Boolean(u.twoStep) })) });
 }));
 const otherUser = (req) => {
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
@@ -202,6 +202,15 @@ site.post('/admin/users/:id/password', route((req, res) => {
   db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
   log(req, `Reset the password of ${u.email}`);
   res.json({ password });
+}));
+
+/* For someone who lost their phone and their backup codes. */
+site.post('/admin/users/:id/two-step-off', route((req, res) => {
+  const u = otherUser(req);
+  twoStepOff(u.id);
+  mailLater({ to: u.email, subject: 'Two step login was turned off', lines: [`Hi ${u.name},`, 'An admin turned off two step login for your account. If you did not ask for this, write to support.'] });
+  log(req, `Turned off two step login for ${u.email}`);
+  res.json({ ok: true });
 }));
 
 site.post('/admin/notify', route((req, res) => {

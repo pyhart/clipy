@@ -41,6 +41,8 @@ export function AuthPage({ mode = 'login' }) {
   const creator = isSignup && accountType === 'creator';
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [needCode, setNeedCode] = useState(false);
+  const [code, setCode] = useState('');
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -50,7 +52,8 @@ export function AuthPage({ mode = 'login' }) {
       if (isSignup) {
         await signup(name, email, password, accountType);
       } else {
-        await login(email, password);
+        const out = await login(email, password, needCode ? code : undefined);
+        if (out.needCode) { setNeedCode(true); return; }
       }
       navigate('/app');
     } catch (err) {
@@ -59,6 +62,15 @@ export function AuthPage({ mode = 'login' }) {
       setBusy(false);
     }
   };
+
+  if (needCode && !isSignup) return (
+    <AuthFrame title="One more" chip="step" onSubmit={onSubmit}>
+      {error && <div className="auth-error" role="alert">{error}</div>}
+      <div className="field"><label htmlFor="auth-code">6 digit code from your app, or a backup code</label><input id="auth-code" className="input auth-code" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={16} required autoFocus value={code} onChange={(e) => setCode(e.target.value)} /></div>
+      <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Please wait...' : 'Log in'}</button>
+      <div className="auth-alt"><button type="button" className="auth-link" onClick={() => { setNeedCode(false); setCode(''); setError(''); setPassword(''); }}>Use another account</button><br />Lost your phone? <Link to="/help#ask">Write to support</Link></div>
+    </AuthFrame>
+  );
 
   return (
     <AuthFrame title={creator ? 'Get more' : isSignup ? 'Get paid to' : 'Welcome'} chip={creator ? 'views.' : isSignup ? 'clip.' : 'back.'} onSubmit={onSubmit}>

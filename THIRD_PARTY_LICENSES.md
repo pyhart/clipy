@@ -37,6 +37,7 @@ Clipy incorporates patterns, design references, and assets inspired by or derive
 - **Multer**: MIT
 - **Archiver**: MIT
 - **Nodemailer**: MIT-0
+- **qrcode-generator**: MIT
 - **Framer Motion**: MIT
 - **Lenis**: MIT
 - **Lucide React**: ISC

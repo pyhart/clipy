@@ -165,3 +165,8 @@
 @media (hover: hover) { .mk-card:hover { transform: translateY(-3px); border-color: #8fc6ff; box-shadow: var(--shadow-sm); } }
 @media (max-width: 860px) { .mk-filter { flex-wrap: wrap; } .mk-filter label { flex-basis: 100%; } .mk-filter .select { flex: 1; } .mk-send { flex-direction: column; align-items: stretch; } .mk-head { padding: 20px 16px; } .mk-head h2 { font-size: 26px; } .mk-sub { padding: 16px; } }
 @media (max-width: 480px) { .app-shell .app-hello .btn { padding: 15px 10px; font-size: 15px; gap: 6px; min-width: 0; } .app-hello-act { gap: 8px; } }
+.auth-code { letter-spacing: .08em; } .auth-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--link); cursor: pointer; }
+.ts-text { margin: 0; line-height: 1.6; } .ts-text a { font-weight: 700; color: var(--link); } .ts-qr { display: block; width: 210px; height: 210px; border-radius: 16px; background: #fff; border: 1px solid var(--line); }
+.ts-scan { display: grid; gap: 20px; } .ts-key { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .ts-key code { font-size: 15px; overflow-wrap: anywhere; }
+.ts-codes { list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; border-radius: 16px; background: var(--soft); font: 600 16px/1.4 ui-monospace, Consolas, monospace; color: var(--ink); }
+@media (min-width: 640px) { .ts-scan { grid-template-columns: 210px 1fr; } }

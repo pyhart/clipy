@@ -45,6 +45,7 @@ import { enqueueRenderJob, getQueueStats, resumeInterruptedJobs } from './servic
 import { market } from './market.js';
 import { account, goodEmail, sendVerify, warn } from './account.js';
 import { PUBLIC_URL } from './mail.js';
+import { checkCode, twostep } from './twostep.js';
 import { HOUR, forget, headers, hit, housekeeping, ipOf, limit, ownSiteOnly, roomFor, tooMany, tries } from './security.js';
 import { dress, signupsOpen, site } from './settings.js';
 import { getWhatsAppConfig, saveWhatsAppConfig } from './integrations/whatsapp.js';
@@ -266,8 +267,14 @@ app.post('/api/auth/login', limit('login', 100, QUARTER), (req, res) => {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
-  forget(here);
   if (row.suspended) return res.status(403).json({ error: 'This account is blocked. Contact support.' });
+  // The password was right. Accounts with two step login need a code as well.
+  if (row.totp_secret) {
+    if (!req.body?.code) return res.json({ needCode: true });
+    if (tries(`code|${row.id}`) >= 10) return tooMany(res, QUARTER / 1000);
+    if (!checkCode(row, req.body.code)) return res.status(401).json({ error: 'That code is not right or was already used' });
+  }
+  forget(here);
 
   const workspaces = getUserWorkspaces(row.id);
   const activeWorkspace = workspaces[0] || createWorkspaceForUser(row.id, 'My videos');
@@ -349,6 +356,7 @@ app.post('/api/auth/password', requireAuth, limit('password', 20, HOUR), (req, r
 
 /* ---------------- Marketplace ---------------- */
 app.use('/api', account);
+app.use('/api', twostep);
 app.use('/api', site);
 app.use('/api', market);
 

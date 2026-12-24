@@ -108,5 +108,6 @@ Three things can change the amount:
 
 - **Confirm your email.** Open the link we send after you sign up. You need this before you post a campaign, send a clip or ask for money.
 - **Forgot your password?** Press **Forgot password?** on the log in page. The link works for one hour.
+- **Two step login.** Turn it on in **Settings** if you want more safety. You scan a code with an app like Google Authenticator, and from then on we ask for a 6 digit code when you log in. Save the backup codes somewhere safe.
 - **Logged in somewhere else?** Open **Settings** and press **Log out the others**.
 - **Need help?** Open the help center and write to us at the bottom of the page.

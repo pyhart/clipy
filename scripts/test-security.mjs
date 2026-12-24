@@ -1,6 +1,7 @@
 /* Checks login safety, email, limits and privacy against a throwaway server. Run: npm test */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -115,6 +116,45 @@ try {
   assert.equal((await call(null, 'GET', '/site/legal/privacy')).text, 'We keep little.');
   assert.equal((await call(null, 'GET', '/site/legal/terms')).status, 404);
   assert.equal((await call(boss, 'POST', '/admin/mail/test')).to, 'boss@example.test');
+
+  /* Two step login, which is optional */
+  const codeAt = (key, step) => {
+    const bits = [...key].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+    const h = crypto.createHmac('sha1', Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)))).update(Buffer.from(step.toString(16).padStart(16, '0'), 'hex')).digest();
+    return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1e6).padStart(6, '0');
+  };
+  const now = () => Math.floor(Date.now() / 30000);
+  const auth = (code, headers) => call(null, 'POST', '/auth/login', { email: 'boss@example.test', password: pass, code }, headers);
+  assert.ok((await auth()).token, 'off until someone turns it on');
+  assert.equal((await call(boss, 'POST', '/auth/two-step/start', { password: 'wrong-pass' })).status, 400);
+  const { secret, link: otp } = await call(boss, 'POST', '/auth/two-step/start', { password: pass });
+  assert.ok(otp.startsWith('otpauth://totp/') && otp.includes(secret));
+  assert.ok((await auth()).token, 'a half finished setup locks nobody out');
+  assert.equal((await call(boss, 'POST', '/auth/two-step/on', { code: '12' })).status, 400);
+  const on = await call(boss, 'POST', '/auth/two-step/on', { code: codeAt(secret, now() - 1) });
+  assert.ok(on.user.twoStep && on.codes.length === 8 && !JSON.stringify(on.user).includes(secret));
+  await mail('boss@example.test', 'Two step login was turned on');
+  const half = await auth();
+  assert.ok(half.needCode && !half.token && !half.user && !half.headers.get('set-cookie'), 'the password alone does not log in');
+  assert.equal((await login('boss', 'wrong-pass')).needCode, undefined);
+  const good = codeAt(secret, now());
+  assert.ok((await auth(good)).token);
+  assert.equal((await auth(good)).status, 401, 'a code works once');
+  assert.ok((await auth(on.codes[0].toLowerCase())).token);
+  assert.equal((await auth(on.codes[0])).status, 401, 'a backup code works once');
+  assert.equal((await call(boss, 'GET', '/admin/users')).users.find((u) => u.email === 'boss@example.test').twoStep, true);
+  assert.equal((await call(boss, 'POST', '/auth/two-step/off', { password: pass, code: 'nope' })).status, 400);
+  assert.equal((await call(boss, 'POST', '/auth/two-step/off', { password: pass, code: on.codes[1] })).user.twoStep, false);
+  assert.ok((await auth()).token);
+  const again = await call(a1, 'POST', '/auth/two-step/start', { password: 'new-pass-22' });
+  const annOn = await call(a1, 'POST', '/auth/two-step/on', { code: codeAt(again.secret, now()) });
+  const ann2 = (code, ip) => call(null, 'POST', '/auth/login', { email: 'ann2@example.test', password: 'new-pass-22', code }, { 'X-Client-IP': ip, 'X-Proxy-Secret': 'between-us' });
+  for (let i = 0; i < 10; i += 1) assert.equal((await ann2('000000', `7.7.7.${i}`)).status, 401);
+  assert.equal((await ann2(annOn.codes[0], '7.7.7.99')).status, 429, 'codes cannot be guessed from many places');
+  const annId = (await call(a1, 'GET', '/auth/me')).user.id;
+  assert.equal((await call(a1, 'POST', `/admin/users/${annId}/two-step-off`)).status, 403);
+  assert.equal((await call(boss, 'POST', `/admin/users/${annId}/two-step-off`)).status, 200);
+  assert.ok((await ann2(undefined, '7.7.7.98')).token);
 
   /* Other websites, headers and hidden details */
   assert.equal((await call(a1, 'POST', '/auth/logout', {}, { 'Sec-Fetch-Site': 'cross-site' })).status, 403, 'another website cannot act for you');
