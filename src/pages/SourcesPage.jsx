@@ -164,7 +164,7 @@ export function SourcesPage() {
                 </button>
                 <Link className="btn btn-primary btn-sm" to={`/app/studio?source=${s.id}`}>
                   <Scissors size={14} />
-                  <span>Open studio</span>
+                  <span>Cut a clip</span>
                 </Link>
               </div>
             </div>

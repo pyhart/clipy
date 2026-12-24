@@ -40,23 +40,7 @@ export function WorkspacesPage() {
   };
 
   return (
-    <div className="stack" style={{ gap: 20, maxWidth: 820 }}>
-      <form className="panel" onSubmit={handleCreate}>
-        <div className="panel-head"><h2>New folder</h2></div>
-        <div className="panel-body row">
-          <input
-            className="input"
-            placeholder="Folder name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>
-            <Plus size={15} />
-            <span>Create</span>
-          </button>
-        </div>
-      </form>
-
+    <div className="pair side">
       <div className="panel">
         <div className="panel-head"><h2>Folders</h2></div>
         <div className="table-wrap">
@@ -111,6 +95,22 @@ export function WorkspacesPage() {
           </table>
         </div>
       </div>
+
+      <form className="panel" onSubmit={handleCreate}>
+        <div className="panel-head"><h2>New folder</h2></div>
+        <div className="panel-body row">
+          <input
+            className="input"
+            placeholder="Folder name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>
+            <Plus size={15} />
+            <span>Create</span>
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

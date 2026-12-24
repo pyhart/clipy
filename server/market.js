@@ -120,7 +120,7 @@ market.post('/campaigns', requireAuth, confirmed, route(async (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?)`).run(id, req.auth.user.id, c.title, c.brief, c.source_url, c.category, c.platforms_json, c.rate_cents, c.budget_cents, c.max_payout_cents, c.min_views, now, now);
     await addDeposit(id, amount);
   });
-  await notifyAdmins(`New campaign to be paid: ${c.title}`, '/app/admin/money');
+  await notifyAdmins(`New campaign to be paid: ${c.title}`, '/app/admin/money/payments');
   res.status(201).json({ campaign: showCampaign(await campaignById(id), req.auth.user.id) });
 }));
 
@@ -145,7 +145,7 @@ market.put('/campaigns/:id/payment', requireAuth, route(async (req, res) => {
   if (c.due_id) await db.prepare("UPDATE deposits SET amount_cents = ?, fee_percent = ?, updated_at = ? WHERE id = ? AND status = 'pending'").run(amount, (await getSettings()).feePercent, Date.now(), c.due_id);
   else {
     await addDeposit(c.id, amount);
-    await notifyAdmins(`Money is being added to: ${c.title}`, '/app/admin/money');
+    await notifyAdmins(`Money is being added to: ${c.title}`, '/app/admin/money/payments');
   }
   res.json({ campaign: showCampaign(await campaignById(c.id), req.auth.user.id, isAdmin(req)) });
 }));
@@ -174,10 +174,10 @@ async function online(p) {
     const d = await db.prepare('SELECT * FROM deposits WHERE id = ?').get(p.deposit);
     const c = d && await campaignById(d.campaign_id);
     const sum = `${(p.cents / 100).toFixed(2)} ${String(p.currency).toUpperCase()}`;
-    if (!c || d.status === 'done' || d.kind !== 'payment' || String(p.currency).toLowerCase() !== 'usd' || !(p.cents > 0)) await notifyAdmins(`Check this payment by hand: ${sum}, ${p.reference}${c ? `, for ${c.title}` : ''}`, '/app/admin/money');
+    if (!c || d.status === 'done' || d.kind !== 'payment' || String(p.currency).toLowerCase() !== 'usd' || !(p.cents > 0)) await notifyAdmins(`Check this payment by hand: ${sum}, ${p.reference}${c ? `, for ${c.title}` : ''}`, '/app/admin/money/history');
     else {
       await settle(d, c, p.cents, d.fee_percent, p.reference, 'online');
-      await notifyAdmins(`${sum} arrived for ${c.title}`, '/app/admin/money');
+      await notifyAdmins(`${sum} arrived for ${c.title}`, '/app/admin/money/history');
     }
   }, true);
 }
@@ -295,7 +295,7 @@ market.post('/my/payouts', requireAuth, confirmed, route(async (req, res) => {
     const now = Date.now();
     await db.prepare('INSERT INTO payouts (id, user_id, amount_cents, pay_to, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, me.id, amount, me.payoutNote, now, now);
   });
-  await notifyAdmins(`${me.name} asked for a payout`, '/app/admin/money');
+  await notifyAdmins(`${me.name} asked for a payout`, '/app/admin/money/payouts');
   res.status(201).json({ payout: showPayout(await db.prepare('SELECT * FROM payouts WHERE id = ?').get(id)) });
 }));
 

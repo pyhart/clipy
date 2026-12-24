@@ -86,7 +86,7 @@ export function SiteEditorPage() {
         </aside>
       </div>
       <datalist id="se-pages">{PAGES.flatMap(([, l]) => l).map(([to, name]) => <option key={to} value={to}>{name}</option>)}</datalist>
-      {all.length > 0 && <Panel title="Everything you changed"><ul className="mk-subs">{all.map(([kind, k, v]) => <li className="mk-sub ad-line" key={kind + k}><div><small>{NAMES[kind]}</small><b>{kind === 'link' ? k.slice(k.indexOf('|') + 1) || k : k}</b><small>Now: {v || 'hidden'}</small></div><button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => save(kind, k, null)}><Undo2 size={15} />Undo</button></li>)}</ul></Panel>}
+      {all.length > 0 && <Panel title="Everything you changed"><ul className="mk-subs">{all.map(([kind, k, v]) => <li className="mk-sub bo-line" key={kind + k}><div><small>{NAMES[kind]}</small><b>{kind === 'link' ? k.slice(k.indexOf('|') + 1) || k : k}</b><small>Now: {v || 'hidden'}</small></div><button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => save(kind, k, null)}><Undo2 size={15} />Undo</button></li>)}</ul></Panel>}
     </div>
   );
 }

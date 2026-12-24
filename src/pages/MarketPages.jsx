@@ -6,6 +6,7 @@ import { formatDate, money, views } from '../lib/format.js';
 import { PLATFORMS, platform } from '../data/site.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { Pair } from '../components/Tiles.jsx';
 import { site } from '../editable/site.js';
 
 const CATEGORIES = ['Podcast', 'Gaming', 'Music', 'Business', 'Comedy', 'Sports', 'Education', 'Other'];
@@ -23,7 +24,7 @@ export function useApi(url) {
 }
 
 export function Kpis({ items }) {
-  return <div className="kpi-grid" style={{ marginBottom: 0 }}>{items.map(([label, value]) => <div className="kpi-card" key={label}><span className="kpi-label">{label}</span><span className="kpi-value">{value}</span></div>)}</div>;
+  return <div className={`kpi-grid k${items.length}`} style={{ marginBottom: 0 }}>{items.map(([label, value]) => <div className="kpi-card" key={label}><span className="kpi-label">{label}</span><span className="kpi-value">{value}</span></div>)}</div>;
 }
 export const Empty = ({ Icon, text, children }) => <div className="empty-box"><Icon size={28} strokeWidth={1.5} /><div>{text}</div>{children}</div>;
 export const Apps = ({ list }) => <span className="mk-apps">{list.map((p) => <img key={p} src={platform(p)?.icon} alt={platform(p)?.name || p} title={platform(p)?.name || p} />)}</span>;
@@ -78,13 +79,14 @@ export function CampaignBrowser({ to }) {
 export const FindCampaignsPage = () => <CampaignBrowser />;
 
 export function MyCampaignsPage() {
+  const { user } = useAuth();
   const { data, error } = useApi('/api/my/campaigns');
   const list = data?.campaigns || [];
   if (error) return <p className="mk-note" role="alert">{error}</p>;
   if (!data) return <p className="mk-note">Loading campaigns...</p>;
   return (
     <div className="stack" style={{ gap: 18 }}>
-      <div><Link className="btn btn-primary" to="/app/campaigns/new"><Plus size={17} />New campaign</Link></div>
+      <div className={user?.role === 'admin' ? '' : 'small-only'}><Link className="btn btn-primary" to="/app/campaigns/new"><Plus size={17} />New campaign</Link></div>
       {list.length ? <div className="mk-grid">{list.map((c) => <CampaignCard key={c.id} c={c} cta="Open" />)}</div>
         : <div className="panel"><Empty Icon={Megaphone} text="You have no campaigns yet" /></div>}
     </div>
@@ -126,8 +128,8 @@ export function CampaignFormPage() {
   const num = (k, label, extra) => <div className="field"><label htmlFor={`c-${k}`}>{label}</label><input id={`c-${k}`} className="input" type="number" inputMode="decimal" value={f[k]} onChange={set(k)} {...extra} /></div>;
 
   return (
-    <form className="panel mk-form" onSubmit={save}>
-      <div className="panel-body stack" style={{ gap: 20 }}>
+    <form className="pair lead" onSubmit={save}>
+      <section className="panel"><div className="panel-head"><h2>Your campaign</h2></div><div className="panel-body stack" style={{ gap: 20 }}>
         <div className="field"><label htmlFor="c-title">Campaign title</label><input id="c-title" className="input" required maxLength={90} placeholder="Clip the best moments of my podcast" value={f.title} onChange={set('title')} /></div>
         <div className="grid-2">
           <div className="field"><label htmlFor="c-url">Link to your videos</label><input id="c-url" className="input" type="url" required placeholder="https://youtube.com/@you" value={f.sourceUrl} onChange={set('sourceUrl')} /></div>
@@ -135,7 +137,9 @@ export function CampaignFormPage() {
         </div>
         <div className="field"><label htmlFor="c-brief">What should clippers do?</label><textarea id="c-brief" className="textarea" rows={6} required maxLength={3000} placeholder={'Pick funny or surprising moments.\nTag my account in the caption.\nNo music over my voice.'} value={f.brief} onChange={set('brief')} /></div>
         <fieldset className="mk-pick"><legend>Where can they post?</legend>{PLATFORMS.map((p) => <button key={p.slug} type="button" aria-pressed={f.platforms.includes(p.slug)} onClick={() => toggle(p.slug)}><img src={p.icon} alt="" />{p.name}</button>)}</fieldset>
-        <div className="grid-2">
+      </div></section>
+      <section className="panel"><div className="panel-head"><h2>Pay and budget</h2></div><div className="panel-body stack" style={{ gap: 20 }}>
+        <div className="grid-2 roomy">
           {num('rate', 'Pay per 1,000 views ($)', { required: true, min: 0.1, max: 1000, step: 0.01, placeholder: '3' })}
           {!id && num('budget', 'Total budget, what you pay ($)', { required: true, min: site.minBudget, step: 0.01, placeholder: '500' })}
           {num('minViews', 'Fewest views to get paid (optional)', { min: 0, step: 1, placeholder: '1000' })}
@@ -145,7 +149,7 @@ export function CampaignFormPage() {
         {reach > 0 && <div className="mk-reach">This budget pays for about <b>{views(reach)} views</b></div>}
         {error && <div className="auth-error" role="alert">{error}</div>}
         <div className="row" style={{ gap: 10 }}><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving...' : id ? 'Save changes' : 'Post campaign'}</button><button type="button" className="btn btn-secondary" onClick={() => navigate(-1)}>Cancel</button></div>
-      </div>
+      </div></section>
     </form>
   );
 }
@@ -297,7 +301,7 @@ export function CampaignPage() {
   const full = c.spent >= c.budget;
   return (
     <div className="stack" style={{ gap: 20 }}>
-      <section className="panel mk-head">
+      <Pair><section className="panel mk-head">
         <div className="mk-card-top"><span className="mk-cat">{c.category}</span>{review ? <State s={c.status} words={CAMPAIGN_STATE} /> : <Apps list={c.platforms} />}</div>
         <h2>{c.title}</h2>
         <small>By {c.creator}</small>
@@ -309,10 +313,10 @@ export function CampaignPage() {
           {review && c.budget > 0 && c.status !== 'ended' && <button className="btn btn-secondary" onClick={() => setStatus('ended')}>End</button>}
         </div>
       </section>
-      {c.mine ? <>{checking && c.due && <div className="mk-alert" role="status"><Wallet size={20} /><span>Thank you. We are checking your payment.</span></div>}<PayPanel c={c} methods={payMethods} gateways={gateways} done={load} /></> : review && c.due && <div className="mk-alert"><Wallet size={20} /><span>Waiting for a payment of {money(c.due.amount)}.</span><Link className="btn btn-primary btn-sm" to="/app/admin/money">Open money</Link></div>}
+      <section className="panel"><div className="panel-head"><h2>What to do</h2>{review && <Apps list={c.platforms} />}</div><div className="panel-body mk-brief">{c.brief}</div></section></Pair>
+      {c.mine ? <>{checking && c.due && <div className="mk-alert" role="status"><Wallet size={20} /><span>Thank you. We are checking your payment.</span></div>}<PayPanel c={c} methods={payMethods} gateways={gateways} done={load} /></> : review && c.due && <div className="mk-alert"><Wallet size={20} /><span>Waiting for a payment of {money(c.due.amount)}.</span><Link className="btn btn-primary btn-sm" to="/app/admin/money/payments">Open payments</Link></div>}
       {review && c.status === 'ended' && c.budget > c.spent && <div className="mk-alert"><Wallet size={20} /><span>{c.pending ? 'Answer the clips that are waiting. Then the unused budget goes back to the creator.' : `${money(c.budget - c.spent)} was not used and will be sent back.`}</span></div>}
       <Kpis items={[['Per 1,000 views', money(c.rate)], ['Fewest views to get paid', c.minViews ? views(c.minViews) : 'Any'], ['Most one clip can earn', c.maxPayout ? money(c.maxPayout) : 'No limit'], review ? ['Views so far', views(c.views)] : ['Clips sent', views(c.clips)]]} />
-      <section className="panel"><div className="panel-head"><h2>What to do</h2>{review && <Apps list={c.platforms} />}</div><div className="panel-body mk-brief">{c.brief}</div></section>
       {!c.mine && !(review && c.status !== 'active') && (c.status === 'active' && !full ? <SubmitClip c={c} done={load} /> : <p className="mk-note">This campaign is not taking new clips.</p>)}
       <section className="panel">
         <div className="panel-head"><h2>{review ? 'Clips from clippers' : 'Your clips here'}</h2></div>
@@ -352,13 +356,13 @@ export function EarningsPage() {
     <div className="stack" style={{ gap: 20 }}>
       <section className="mk-wallet">
         <div><span>Your balance</span><b>{money(t.balance)}</b></div>
-        {!user?.payoutNote ? <div><p>Tell us how to pay you first.</p><Link className="btn btn-white" to="/app/settings">Add payment details</Link></div>
+        {!user?.payoutNote ? <div><p>Tell us how to pay you first.</p><Link className="btn btn-white" to="/app/settings/pay">Add payment details</Link></div>
           : t.onTheWay > 0 ? <div><p>{money(t.onTheWay)} is on its way to {user.payoutNote}</p></div>
             : <div><p>{enough ? `We send it to ${user.payoutNote}` : `You can get paid from ${money(minPayout)}`}</p><button className="btn btn-white" disabled={!enough || busy} onClick={ask}>Get paid</button></div>}
       </section>
       <Kpis items={[['Total earned', money(t.earned)], ['On its way', money(t.onTheWay)], ['Paid to you', money(t.paid)], ['Views', views(t.views)]]} />
-      {payouts.length > 0 && <section className="panel"><div className="panel-head"><h2>Payouts</h2></div><ul className="mk-subs">{payouts.map((p) => <li className="mk-sub mk-row" key={p.id}><b>{money(p.amount)}</b><small>{formatDate(p.createdAt)}</small><State s={p.status} words={PAYOUT_STATE} />{p.reference && <span>{p.reference}</span>}</li>)}</ul></section>}
-      <section className="panel"><div className="panel-head"><h2>My clips</h2></div>{submissions.length ? <ClipList rows={submissions} /> : <Empty Icon={Wallet} text="Send a clip to start earning"><Link className="btn btn-primary btn-sm" to="/app/campaigns">Find campaigns</Link></Empty>}</section>
+      <Pair>{payouts.length > 0 && <section className="panel"><div className="panel-head"><h2>Payouts</h2></div><ul className="mk-subs">{payouts.map((p) => <li className="mk-sub mk-row" key={p.id}><b>{money(p.amount)}</b><small>{formatDate(p.createdAt)}</small><State s={p.status} words={PAYOUT_STATE} />{p.reference && <span>{p.reference}</span>}</li>)}</ul></section>}
+      <section className="panel"><div className="panel-head"><h2>My clips</h2></div>{submissions.length ? <ClipList rows={submissions} /> : <Empty Icon={Wallet} text="Send a clip to start earning"><Link className="btn btn-primary btn-sm" to="/app/campaigns">Find campaigns</Link></Empty>}</section></Pair>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { apiRequest } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -6,8 +6,11 @@ import { useToast } from '../context/ToastContext.jsx';
 import { site } from '../editable/site.js';
 import { formatDate } from '../lib/format.js';
 import { useApi } from './MarketPages.jsx';
+import { Group, Pair, Tiles } from '../components/Tiles.jsx';
 import { TwoStep } from '../components/TwoStep.jsx';
 import { useForm } from './AccountPages.jsx';
+
+const SiteTiles = lazy(() => import('./AdminSettingsPages.jsx').then((m) => ({ default: m.SiteTiles })));
 
 /* The browser and system, read from what the browser says about itself. */
 const device = (a) => {
@@ -22,7 +25,7 @@ function Devices() {
   const leave = () => apiRequest('/api/auth/sessions', { method: 'DELETE' }).then(() => { push('Logged out everywhere else'); load(); }, (e) => push(e.message, 'error'));
   return (
     <section className="panel"><div className="panel-head"><h2>Where you are logged in</h2>{data.items.length > 1 && <button type="button" className="btn btn-secondary btn-sm" onClick={leave}><LogOut size={15} />Log out the others</button>}</div>
-      <ul className="mk-subs ad-log">{data.items.map((s) => <li className="mk-sub ad-line" key={s.id}><b>{device(s.agent)}</b><small>{s.current ? 'This device' : formatDate(s.seenAt)}</small></li>)}</ul></section>
+      <ul className="mk-subs bo-log">{data.items.map((s) => <li className="mk-sub bo-line" key={s.id}><b>{device(s.agent)}</b><small>{s.current ? 'This device' : formatDate(s.seenAt)}</small></li>)}</ul></section>
   );
 }
 function EmailForm() {
@@ -33,150 +36,108 @@ function EmailForm() {
   return (
     <form className="panel" onSubmit={f.submit} key={user.email}>
       <div className="panel-head"><h2>Email</h2></div>
-      <div className="panel-body stack">
-        <div className="ad-line"><b>{user.email}</b>{site.mail && (user.verified ? <span className="mk-state active"><i />Confirmed</span> : <button type="button" className="btn btn-secondary btn-sm" onClick={again}>Send the link again</button>)}</div>
+      <div className="panel-body stack" style={{ gap: 16 }}>
+        <div className="bo-line"><b>{user.email}</b>{site.mail && (user.verified ? <span className="mk-state active"><i />Confirmed</span> : <button type="button" className="btn btn-secondary btn-sm" onClick={again}>Send the link again</button>)}</div>
         {f.error && <div className="auth-error" role="alert">{f.error}</div>}
-        <div className="grid-2"><div className="field"><label htmlFor="em-new">New email</label><input id="em-new" name="email" type="email" className="input" autoComplete="email" required /></div>
-          <div className="field"><label htmlFor="em-pw">Your password</label><input id="em-pw" name="password" type="password" className="input" autoComplete="current-password" required /></div></div>
-        <div><button className="btn btn-secondary" disabled={f.busy}>Change email</button></div>
+        <div className="field"><label htmlFor="em-new">New email</label><input id="em-new" name="email" type="email" className="input" autoComplete="email" required /></div>
+          <div className="field"><label htmlFor="em-pw">Your password</label><input id="em-pw" name="password" type="password" className="input" autoComplete="current-password" required /></div>
+        <div><button className="btn btn-primary" disabled={f.busy}>Change email</button></div>
       </div>
     </form>
   );
 }
 
-export function SettingsPage() {
+const SHAPES = [['original', 'Same as the video'], ['9:16', 'Tall'], ['1:1', 'Square'], ['4:5', 'Portrait'], ['16:9', 'Wide']];
+const QUALITY = [['high', 'High'], ['medium', 'Medium'], ['draft', 'Fast draft']];
+const FILES = [['mp4', 'MP4'], ['webm', 'WebM'], ['gif', 'GIF']];
+
+/* Saves only the parts that are given, everything else stays as it is. */
+function useProfile() {
   const { user, setUser } = useAuth();
   const { push } = useToast();
-
-  const [name, setName] = useState(user?.name || '');
-  const [accountType, setAccountType] = useState(user?.accountType || 'clipper');
-  const [payoutNote, setPayoutNote] = useState(user?.payoutNote || '');
-  const [defaultAspect, setDefaultAspect] = useState(user?.defaultAspect || 'original');
-  const [defaultQuality, setDefaultQuality] = useState(user?.defaultQuality || 'high');
-  const [defaultFormat, setDefaultFormat] = useState(user?.defaultFormat || 'mp4');
-  const [emailNotices, setEmailNotices] = useState(user?.emailNotices ?? true);
-  const [savingProfile, setSavingProfile] = useState(false);
-
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [savingPw, setSavingPw] = useState(false);
-
-  const handleSaveProfile = async (e) => {
-    e.preventDefault();
-    setSavingProfile(true);
-    try {
-      const data = await apiRequest('/api/auth/profile', {
-        method: 'PATCH',
-        body: { name, accountType, payoutNote, emailNotices, defaultAspect, defaultQuality, defaultFormat }
-      });
-      setUser(data.user);
-      push('Profile updated');
-    } catch (err) {
-      push(err.message, 'error');
-    } finally {
-      setSavingProfile(false);
-    }
+  const [busy, setBusy] = useState(false);
+  const save = async (body, msg = 'Saved') => {
+    setBusy(true);
+    try { setUser((await apiRequest('/api/auth/profile', { method: 'PATCH', body })).user); push(msg); } catch (e) { push(e.message, 'error'); }
+    setBusy(false);
   };
+  return { user, save, busy };
+}
 
-  const handlePassword = async (e) => {
-    e.preventDefault();
-    setSavingPw(true);
-    try {
-      await apiRequest('/api/auth/password', {
-        method: 'POST',
-        body: { currentPassword, newPassword }
-      });
-      setCurrentPassword('');
-      setNewPassword('');
-      push('Password changed. Other devices were logged out');
-    } catch (err) {
-      push(err.message, 'error');
-    } finally {
-      setSavingPw(false);
-    }
-  };
+export function SettingsPage() {
+  const { user } = useAuth();
+  const clips = user.role === 'admin' || user.accountType === 'clipper';
+  const S = '/app/settings';
+  const mine = <Tiles label="Your account" items={[
+    { to: `${S}/profile`, info: user.name }, clips && { to: `${S}/pay`, info: user.payoutNote || 'Not added yet', hot: !user.payoutNote && user.role !== 'admin' },
+    { to: `${S}/login`, info: user.email }, { to: `${S}/safety`, info: user.twoStep ? 'Two step login is on' : 'Two step login is off' }
+  ]} />;
+  return user.role === 'admin' ? <div className="stack" style={{ gap: 28 }}><Suspense fallback={null}><SiteTiles /></Suspense><Group title="Your account">{mine}</Group></div> : mine;
+}
 
+const Pick = ({ id, label, options, start }) => <div className="field"><label htmlFor={id}>{label}</label><select id={id} name={id} className="select" defaultValue={start}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></div>;
+const values = (e) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)); };
+
+export function ProfilePage() {
+  const { user, save, busy } = useProfile();
+  const editor = user.role === 'admin' || user.accountType === 'clipper';
   return (
-    <div className="stack" style={{ gap: 20, maxWidth: 680 }}>
-      <form className="panel" onSubmit={handleSaveProfile}>
-        <div className="panel-head"><h2>Profile</h2></div>
-        <div className="panel-body stack">
-          <div className="field">
-            <label htmlFor="set-name">Name</label>
-            <input id="set-name" className="input" value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="set-type">I use Clipy to</label>
-            <select id="set-type" className="select" value={accountType} onChange={(e) => setAccountType(e.target.value)}>
-              <option value="clipper">Earn by clipping</option>
-              <option value="creator">Get my videos clipped</option>
-            </select>
-          </div>
-          {(accountType === 'clipper' || user?.role === 'admin') && <div className="field">
-            <label htmlFor="set-pay">How should we pay you?</label>
-            <input id="set-pay" className="input" maxLength={200} placeholder="PayPal: name@example.com" value={payoutNote} onChange={(e) => setPayoutNote(e.target.value)} />
-          </div>}
-          {accountType === 'clipper' && <div className="grid-3">
-            <div className="field">
-              <label htmlFor="set-aspect">Clip shape</label>
-              <select id="set-aspect" className="select" value={defaultAspect} onChange={(e) => setDefaultAspect(e.target.value)}>
-                <option value="original">Same as the video</option>
-                <option value="9:16">Tall</option>
-                <option value="1:1">Square</option>
-                <option value="4:5">Portrait</option>
-                <option value="16:9">Wide</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="set-quality">Quality</label>
-              <select id="set-quality" className="select" value={defaultQuality} onChange={(e) => setDefaultQuality(e.target.value)}>
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="draft">Fast draft</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="set-format">File type</label>
-              <select id="set-format" className="select" value={defaultFormat} onChange={(e) => setDefaultFormat(e.target.value)}>
-                <option value="mp4">MP4</option>
-                <option value="webm">WebM</option>
-                <option value="gif">GIF</option>
-              </select>
-            </div>
-          </div>}
-          {site.mail && <label className="ad-toggle"><input type="checkbox" role="switch" checked={emailNotices} onChange={(e) => setEmailNotices(e.target.checked)} /><i />Email me about my clips, campaigns and money</label>}
-          <div>
-            <button type="submit" className="btn btn-primary" disabled={savingProfile}>
-              {savingProfile ? 'Saving...' : 'Save profile'}
-            </button>
-          </div>
+    <Pair>
+      <form className="panel" onSubmit={(e) => save(values(e))}>
+        <div className="panel-head"><h2>You</h2></div>
+        <div className="panel-body stack" style={{ gap: 16 }}>
+          <div className="field"><label htmlFor="name">Name</label><input id="name" name="name" className="input" required maxLength={80} autoComplete="name" defaultValue={user.name} /></div>
+          <Pick id="accountType" label={`I use ${site.brand} to`} start={user.accountType} options={[['clipper', 'Earn by clipping'], ['creator', 'Get my videos clipped']]} />
+          {site.mail && <label className="bo-toggle"><input type="checkbox" role="switch" checked={user.emailNotices ?? true} disabled={busy} onChange={(e) => save({ emailNotices: e.target.checked })} /><i />Email me about my clips, campaigns and money</label>}
+          <div><button className="btn btn-primary" disabled={busy}>Save</button></div>
         </div>
       </form>
-
-      <EmailForm />
-
-      <form className="panel" onSubmit={handlePassword}>
-        <div className="panel-head"><h2>Password</h2></div>
-        <div className="panel-body stack">
-          <div className="grid-2">
-            <div className="field">
-              <label htmlFor="pw-curr">Current password</label>
-              <input id="pw-curr" type="password" className="input" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
-            </div>
-            <div className="field">
-              <label htmlFor="pw-new">New password</label>
-              <input id="pw-new" type="password" className="input" autoComplete="new-password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
-            </div>
-          </div>
-          <div>
-            <button type="submit" className="btn btn-secondary" disabled={savingPw}>
-              {savingPw ? 'Updating...' : 'Update password'}
-            </button>
-          </div>
+      {editor && <form className="panel" onSubmit={(e) => save(values(e))}>
+        <div className="panel-head"><h2>New clips start with</h2></div>
+        <div className="panel-body stack" style={{ gap: 16 }}>
+          <Pick id="defaultAspect" label="Clip shape" options={SHAPES} start={user.defaultAspect || 'original'} />
+          <div className="grid-2"><Pick id="defaultQuality" label="Quality" options={QUALITY} start={user.defaultQuality || 'high'} /><Pick id="defaultFormat" label="File type" options={FILES} start={user.defaultFormat || 'mp4'} /></div>
+          <div><button className="btn btn-primary" disabled={busy}>Save</button></div>
         </div>
-      </form>
-      <TwoStep />
-      <Devices />
-    </div>
+      </form>}
+    </Pair>
   );
 }
+
+const PAY = [['PayPal', 'PayPal: name@example.com'], ['Bank transfer', 'Bank: name, account number, bank name, country'], ['Wise', 'Wise: name@example.com'], ['UPI', 'UPI: name@bank']];
+export function PayPage() {
+  const { user, save, busy } = useProfile();
+  const [note, setNote] = useState(user.payoutNote || '');
+  return (
+    <Pair wide="lead">
+      <form className="panel" onSubmit={(e) => { e.preventDefault(); save({ payoutNote: note }); }}>
+        <div className="panel-head"><h2>Where should we send your money?</h2></div>
+        <div className="panel-body stack" style={{ gap: 16 }}>
+          <div className="field"><label htmlFor="set-pay">Your payment details</label><textarea id="set-pay" className="textarea" rows={4} maxLength={200} placeholder="PayPal: name@example.com" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          <p className="mk-small">Only admins see this. Never write a password or a card number here.</p>
+          <div><button className="btn btn-primary" disabled={busy}>Save</button></div>
+        </div>
+      </form>
+      <section className="panel"><div className="panel-head"><h2>Press one to start</h2></div><ul className="mk-subs">{PAY.map(([name, text]) => <li key={name}><button type="button" className="bo-choice" onClick={() => { setNote(text); document.getElementById('set-pay').focus(); }}><b>{name}</b><small>{text}</small></button></li>)}</ul></section>
+    </Pair>
+  );
+}
+
+function PasswordForm() {
+  const { push } = useToast();
+  const f = useForm(async (d) => { await apiRequest('/api/auth/password', { method: 'POST', body: Object.fromEntries(d) }); push('Password changed. Other devices were logged out'); setN((n) => n + 1); });
+  const [n, setN] = useState(0);
+  return (
+    <form className="panel" onSubmit={f.submit} key={n}>
+      <div className="panel-head"><h2>Password</h2></div>
+      <div className="panel-body stack" style={{ gap: 16 }}>
+        {f.error && <div className="auth-error" role="alert">{f.error}</div>}
+        <div className="field"><label htmlFor="pw-curr">Current password</label><input id="pw-curr" name="currentPassword" type="password" className="input" autoComplete="current-password" required /></div>
+        <div className="field"><label htmlFor="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" className="input" autoComplete="new-password" minLength={8} placeholder="At least 8 characters" required /></div>
+        <div><button className="btn btn-primary" disabled={f.busy}>Change password</button></div>
+      </div>
+    </form>
+  );
+}
+export const LoginPage = () => <Pair><EmailForm /><PasswordForm /></Pair>;
+export const SafetyPage = () => <Pair><TwoStep /><Devices /></Pair>;

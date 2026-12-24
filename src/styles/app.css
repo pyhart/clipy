@@ -199,7 +199,6 @@
 .app-content {
   padding: 24px;
   flex: 1;
-  max-width: 1440px;
   width: 100%;
   margin: 0 auto;
   animation: kukuFadeIn 0.25s var(--ease-out);

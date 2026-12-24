@@ -85,5 +85,5 @@ try {
   server.kill();
   await new Promise((r) => { server.once('exit', r); if (server.exitCode !== null) r(); });
   await own.remove();
-  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 }

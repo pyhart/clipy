@@ -148,19 +148,9 @@ export function ClipsPage() {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="row-between">
-        <div className="row-wrap" style={{ flex: 1 }}>
-          <div style={{ position: 'relative', minWidth: 220, maxWidth: 320, flex: 1 }}>
-            <Search size={15} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
-            <input
-              className="input"
-              style={{ paddingLeft: 34 }}
-              placeholder="Search clips..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          <select className="select" style={{ width: 150 }} value={status} onChange={(e) => setStatus(e.target.value)}>
+      <div className="mk-filter">
+        <label><Search size={17} /><input className="input" type="search" placeholder="Search clips" aria-label="Search clips" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+          <select className="select" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
             <option value="done">Done</option>
             <option value="rendering">Making</option>
@@ -168,14 +158,13 @@ export function ClipsPage() {
             <option value="draft">Draft</option>
             <option value="failed">Failed</option>
           </select>
-          <select className="select" style={{ width: 170 }} value={sort} onChange={(e) => setSort(e.target.value)}>
+          <select className="select" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
             <option value="duration_desc">Longest</option>
             <option value="duration_asc">Shortest</option>
             <option value="title">Title A-Z</option>
           </select>
-        </div>
       </div>
 
       {selectedIds.length > 0 && (
@@ -215,7 +204,7 @@ export function ClipsPage() {
           <div className="empty-box">
             <Film size={28} strokeWidth={1.5} />
             <div>No clips found</div>
-            <Link to="/app/studio" className="btn btn-primary btn-sm">Open studio</Link>
+            <Link to="/app/studio" className="btn btn-primary btn-sm">Cut a clip</Link>
           </div>
         ) : (
           <div className="table-wrap">

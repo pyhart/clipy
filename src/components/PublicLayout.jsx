@@ -59,6 +59,11 @@ export const PromoBar = memo(function PromoBar({ b = site.banner }) {
   );
 });
 
+/* The inside of the pop-up. The admin panel shows the same one as a preview. */
+export const PopCard = ({ p, close, focus }) => <>
+  {p.image && <img src={p.image} alt="" />}<button type="button" aria-label="Close" autoFocus={focus} onClick={close}><X size={20} /></button>
+  <section><h2>{p.title}</h2>{p.text && <p>{p.text}</p>}{p.button && <Go className="ck-start" to={p.link} onClick={close}>{p.button}</Go>}</section>
+</>;
 /* Shown once to each visitor. Changing the text shows it again. */
 function PopUp() {
   const p = site.popup;
@@ -80,8 +85,7 @@ function PopUp() {
   if (!open) return null;
   return (
     <div className="pu" onClick={close}><div role="dialog" aria-modal="true" aria-label={p.title} onClick={(e) => e.stopPropagation()}>
-      {p.image && <img src={p.image} alt="" />}<button type="button" aria-label="Close" autoFocus onClick={close}><X size={20} /></button>
-      <section><h2>{p.title}</h2>{p.text && <p>{p.text}</p>}{p.button && <Go className="ck-start" to={p.link} onClick={close}>{p.button}</Go>}</section>
+      <PopCard p={p} close={close} focus />
     </div></div>
   );
 }

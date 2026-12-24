@@ -34,7 +34,16 @@ const SettingsPage = pick(() => import('./pages/SettingsPage.jsx'), 'SettingsPag
 
 const admin = () => import('./pages/AdminPages.jsx');
 const AdminOnly = pick(admin, 'AdminOnly');
-const ADMIN = [['money', 'AdminMoneyPage'], ['campaigns', 'AdminCampaignsPage'], ['people', 'AdminPeoplePage'], ['messages', 'AdminMessagesPage'], ['support', 'AdminSupportPage'], ['settings', 'AdminSettingsPage']].map(([path, name]) => ({ path, View: pick(admin, name) }));
+const setup = () => import('./pages/AdminSettingsPages.jsx');
+const own = () => import('./pages/SettingsPage.jsx');
+const pages = (load, list) => list.map(([path, name]) => ({ path, View: pick(load, name) }));
+const ADMIN = [
+  ...pages(admin, [['money', 'AdminMoneyPage'], ['money/payments', 'PaymentsPage'], ['money/payouts', 'PayoutsPage'], ['money/refunds', 'RefundsPage'], ['money/waiting', 'WaitingPage'], ['money/history', 'MoneyHistoryPage'],
+    ['campaigns', 'AdminCampaignsPage'], ['people', 'AdminPeoplePage'], ['people/:id', 'AdminPersonPage'], ['support', 'AdminSupportPage']]),
+  ...pages(setup, [['money/fee', 'FeePage'], ['money/ways', 'WaysPage'], ['money/ways/:way', 'WayPage'], ['messages', 'AdminMessagesPage'], ['messages/bar', 'BarPage'], ['messages/popup', 'PopupPage'], ['messages/send', 'SendPage'],
+    ['settings/brand', 'BrandPage'], ['settings/contact', 'ContactPage'], ['settings/email', 'EmailPage'], ['settings/google', 'GooglePage'], ['settings/social', 'SocialPage'], ['settings/legal', 'LegalTextPage']])
+];
+const OWN = pages(own, [['profile', 'ProfilePage'], ['pay', 'PayPage'], ['login', 'LoginPage'], ['safety', 'SafetyPage']]);
 const SiteEditorPage = pick(() => import('./pages/SiteEditorPage.jsx'), 'SiteEditorPage');
 
 const PUBLIC = [
@@ -107,9 +116,11 @@ export default function App() {
               <Route path="history" element={<HistoryPage />} />
               <Route path="workspaces" element={<WorkspacesPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              {OWN.map(({ path, View }) => <Route key={path} path={`settings/${path}`} element={<View />} />)}
               <Route path="admin" element={<AdminOnly />}>
                 <Route index element={<Navigate to="/app" replace />} />
                 {ADMIN.map(({ path, View }) => <Route key={path} path={path} element={<View />} />)}
+                <Route path="settings" element={<Navigate to="/app/settings" replace />} />
                 <Route path="site" element={<SiteEditorPage />} />
               </Route>
             </Route>
