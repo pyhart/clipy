@@ -37,3 +37,8 @@ Clipy incorporates patterns, design references, and assets inspired by or derive
 - **Multer**: MIT
 - **Archiver**: MIT
 - **Lucide React**: ISC
+
+## Fonts
+
+- **Urbanist** (`@fontsource-variable/urbanist`): SIL Open Font License 1.1
+- **Poppins** (`@fontsource/poppins`): SIL Open Font License 1.1

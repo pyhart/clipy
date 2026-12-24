@@ -9,24 +9,16 @@ export function useLenis() {
   return useContext(LenisContext);
 }
 
-/*
- * Global inertia / momentum smooth scrolling powered by Lenis.
- * Configured with lerp: 0.08, smoothWheel: true, autoRaf: true.
- */
+/* Lenis momentum for mouse wheels. Touch screens keep native scrolling, which runs off the main thread and is smoother. */
 export function SmoothScrollProvider({ children }) {
   const [lenis, setLenis] = useState(null);
   const { pathname } = useLocation();
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const instance = new Lenis({
-      lerp: 0.08,
-      smoothWheel: true,
-      autoRaf: true
-    });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (!window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) return undefined;
+    const instance = new Lenis({ lerp: 0.08, smoothWheel: true, autoRaf: true });
     setLenis(instance);
-
     return () => {
       instance.destroy();
       setLenis(null);
@@ -34,16 +26,9 @@ export function SmoothScrollProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (lenis) {
-      lenis.scrollTo(0, { immediate: true });
-    } else {
-      window.scrollTo(0, 0);
-    }
+    if (lenis) lenis.scrollTo(0, { immediate: true });
+    else window.scrollTo(0, 0);
   }, [pathname, lenis]);
 
-  return (
-    <LenisContext.Provider value={lenis}>
-      {children}
-    </LenisContext.Provider>
-  );
+  return <LenisContext.Provider value={lenis}>{children}</LenisContext.Provider>;
 }

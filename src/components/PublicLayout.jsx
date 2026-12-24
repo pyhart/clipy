@@ -1,283 +1,203 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import {
-  Archive,
-  ChevronDown,
-  Clock,
-  Film,
-  FolderKanban,
-  Gauge,
-  Menu,
-  Plus,
-  Scissors,
-  SlidersHorizontal,
-  Smartphone,
-  Upload,
-  Webhook,
-  X
-} from 'lucide-react';
+import { ArrowRight, ChevronDown, LogIn, Menu, Scissors, X, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { USE_CASES } from '../data/catalog.js';
+import { MODULES, USE_CASES } from '../data/catalog.js';
+import { COMPARISONS, CONVERSIONS, INTEGRATIONS, PLATFORMS, RESOURCES, compareLink } from '../data/site.js';
 import { ChatWidget } from './ChatWidget.jsx';
 
-function getTimeLeft(targetMs) {
-  const diff = Math.max(0, targetMs - Date.now());
-  const d = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  const m = Math.floor((diff / (1000 * 60)) % 60);
-  const s = Math.floor((diff / 1000) % 60);
-  return {
-    d: String(d).padStart(2, '0'),
-    h: String(h).padStart(2, '0'),
-    m: String(m).padStart(2, '0'),
-    s: String(s).padStart(2, '0')
-  };
-}
+/* The offer ends at a fixed moment, so the countdown is the same for everyone and the bar removes itself. */
+const OFFER_ENDS = Date.parse('2027-01-02T00:00:00Z');
 
-export function PublicLayout({ children }) {
-  const { user } = useAuth();
-  const location = useLocation();
-  const [openMenu, setOpenMenu] = useState(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const closeTimer = useRef(null);
-  const navRef = useRef(null);
-  const targetRef = useRef(Date.now() + 3 * 24 * 60 * 60 * 1000 + 6 * 60 * 60 * 1000);
-  const [timeLeft, setTimeLeft] = useState(() => getTimeLeft(targetRef.current));
+const useCaseLink = (u) => ({ to: `/customers/${u.slug}`, name: u.title, short: u.shortDesc, Icon: u.Icon });
+const MENUS = [
+  {
+    id: 'customers', label: 'Customers', width: 700,
+    cols: [{ links: USE_CASES.slice(0, 4).map(useCaseLink) }, { links: USE_CASES.slice(4).map(useCaseLink) }],
+    note: 'One workflow for each kind of video', all: ['/customers', 'All customers']
+  },
+  {
+    id: 'product', label: 'Product', width: 1040,
+    cols: [
+      { title: 'Clip for', links: PLATFORMS.map((p) => ({ to: `/platforms/${p.slug}`, name: p.name, img: p.icon })), dense: true },
+      { title: 'Features', links: MODULES.slice(0, 6).map((m) => ({ to: `/modules/${m.slug}`, name: m.name, short: m.shortDesc, Icon: m.Icon })) },
+      { title: 'Popular routes', links: CONVERSIONS.map((c) => ({ to: `/convert/${c.slug}`, name: c.name, short: c.short, img: c.toIcon })) }
+    ],
+    note: 'Every feature works on your own files', all: ['/modules', 'All features']
+  },
+  {
+    id: 'integrations', label: 'Integrations', width: 700,
+    cols: [
+      { title: 'Clip from your AI', links: INTEGRATIONS.slice(0, 2).map((i) => ({ to: `/integrations/${i.slug}`, ...i })) },
+      { title: 'For developers', links: INTEGRATIONS.slice(2).map((i) => ({ to: `/integrations/${i.slug}`, ...i })) }
+    ],
+    note: 'Connect the tools you already use', all: ['/integrations', 'All integrations']
+  },
+  {
+    id: 'resources', label: 'Resources', width: 740,
+    cols: [{ title: 'Learn', links: RESOURCES }, { title: 'Compare', links: COMPARISONS.map(compareLink) }],
+    note: 'Including when the other tool is better', all: ['/compare', 'All comparisons']
+  }
+];
 
+const Tree = ({ x, s = 1 }) => (
+  <g transform={`translate(${x} 0) scale(${s})`}>
+    <path d="M12 4 21 20H3Z" fill="#1f7a55" /><path d="M12 12 24 32H0Z" fill="#17633f" /><path d="M12 4l4 7-4-2-4 2Z" fill="#fff" /><path d="M10 32h4v6h-4z" fill="#6b3d22" />
+  </g>
+);
+const Grove = ({ side, house }) => (
+  <svg className={`ck-grove ck-grove-${side}`} viewBox="0 0 150 40" aria-hidden="true">
+    <Tree x={6} s={0.95} /><Tree x={34} s={0.75} />
+    {house && <g><path d="M66 24h28v14H66z" fill="#8a4b2a" /><path d="M61 25 80 11l19 14Z" fill="#fff" /><path d="M76 29h8v9h-8z" fill="#ffd977" /></g>}
+    <Tree x={104} /><Tree x={130} s={0.7} />
+  </svg>
+);
+
+const pad = (n) => String(n).padStart(2, '0');
+const PromoBar = memo(function PromoBar({ onEnd }) {
+  const [left, setLeft] = useState(() => OFFER_ENDS - Date.now());
   useEffect(() => {
-    const id = setInterval(() => setTimeLeft(getTimeLeft(targetRef.current)), 1000);
+    const id = setInterval(() => {
+      const next = OFFER_ENDS - Date.now();
+      if (next <= 0) onEnd();
+      else setLeft(next);
+    }, 1000);
     return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    setOpenMenu(null);
-    setMobileOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    const onDoc = (e) => {
-      if (navRef.current && !navRef.current.contains(e.target)) setOpenMenu(null);
-    };
-    const onKey = (e) => {
-      if (e.key === 'Escape') setOpenMenu(null);
-    };
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, []);
-
-  const enterMenu = (name) => {
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    setOpenMenu(name);
-  };
-  const leaveMenu = () => {
-    closeTimer.current = setTimeout(() => setOpenMenu(null), 150);
-  };
+  }, [onEnd]);
+  const units = [['d', left / 864e5], ['h', (left / 36e5) % 24], ['m', (left / 6e4) % 60], ['s', (left / 1000) % 60]];
 
   return (
-    <div className="po-page">
-      <div className="po-promo">
-        <span className="po-promo-badge">Offer</span>
-        <span>3 months free on yearly plans</span>
-        <span className="po-countdown" aria-label="Countdown timer">
-          <span className="po-cd-box">{timeLeft.d}</span>:
-          <span className="po-cd-box">{timeLeft.h}</span>:
-          <span className="po-cd-box">{timeLeft.m}</span>:
-          <span className="po-cd-box po-cd-tick" key={timeLeft.s}>{timeLeft.s}</span>
+    <div className="ck-promo">
+      <span className="ck-lights" aria-hidden="true" /><span className="ck-lights ck-lights-b" aria-hidden="true" />
+      <span className="ck-snow" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 5) % 100}%`, animationDelay: `${-(i * 0.7)}s`, animationDuration: `${5 + (i % 4)}s` }} />)}</span>
+      <Grove side="l" house /><Grove side="r" />
+      <span className="ck-drift" aria-hidden="true" />
+      <div className="ck-promo-in">
+        <span className="ck-promo-tag">Christmas</span>
+        <span className="ck-promo-text"><b>3 months free</b> <span>on yearly plans</span></span>
+        <span className="ck-cd" role="timer" aria-label="Time left on the offer">
+          <small className="ck-cd-ends">Ends in</small>
+          {units.map(([u, v]) => (
+            <span className="ck-cd-u" key={u}>{pad(Math.floor(v)).split('').map((d, i) => <b key={`${i}${d}`}>{d}</b>)}<small>{u}</small></span>
+          ))}
         </span>
-        <Link className="po-promo-cta" to="/pricing">Claim it <span className="po-arrow">&rarr;</span></Link>
+        <Link className="ck-claim" to="/pricing">Claim it <ArrowRight size={15} /></Link>
       </div>
+    </div>
+  );
+});
 
-      <div className="po-nav-wrap" ref={navRef} onMouseLeave={leaveMenu}>
-        <header className="po-nav-pill">
-          <Link to="/" className="po-brand" aria-label="Clipy home">
-            <span className="po-brand-mark" aria-hidden="true">
-              <Scissors size={16} strokeWidth={2.3} />
-            </span>
-            <span>Clipy</span>
-          </Link>
+export function LinkIcon({ img, Icon, size = 20 }) {
+  return <span className="ck-ico">{img ? <img src={img} alt="" width={size} height={size} /> : <Icon size={size} strokeWidth={1.9} />}</span>;
+}
+const MenuLink = ({ l, onClick }) => (
+  <Link className="ck-ml" to={l.to} onClick={onClick}><LinkIcon {...l} /><span><b>{l.name}</b>{l.short && <small>{l.short}</small>}</span></Link>
+);
+const Brand = () => (
+  <Link to="/" className="ck-brand" aria-label="Clipy home"><span><Scissors size={18} strokeWidth={2.4} /></span>Clipy</Link>
+);
 
-          <nav className="po-nav-links" aria-label="Main">
-            <button
-              type="button"
-              className={`po-nav-item${openMenu === 'modules' ? ' open' : ''}`}
-              onMouseEnter={() => enterMenu('modules')}
-              onClick={() => setOpenMenu(openMenu === 'modules' ? null : 'modules')}
-            >
-              Modules <ChevronDown size={14} className="po-chev" />
+function Nav() {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(null);
+  const [mobile, setMobile] = useState(false);
+  const [section, setSection] = useState(null);
+  const timer = useRef(null);
+  const ref = useRef(null);
+
+  useEffect(() => { setOpen(null); setMobile(false); setSection(null); }, [pathname]);
+  useEffect(() => {
+    const away = (e) => { if (!ref.current?.contains(e.target)) { setOpen(null); setMobile(false); } };
+    const esc = (e) => { if (e.key === 'Escape') { setOpen(null); setMobile(false); } };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => { clearTimeout(timer.current); document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, []);
+
+  const mouse = (fn) => (e) => { if (e.pointerType === 'mouse') fn(); };
+  const enter = (id) => mouse(() => { clearTimeout(timer.current); setOpen(id); });
+  const leave = mouse(() => { timer.current = setTimeout(() => setOpen(null), 150); });
+  const menu = MENUS.find((m) => m.id === open);
+  const start = user ? ['/app', 'Open studio'] : ['/signup', 'Start free'];
+
+  return (
+    <div className="ck-nav-wrap" ref={ref} onPointerLeave={leave}>
+      <header className="ck-nav">
+        <Brand />
+        <nav aria-label="Main">
+          {MENUS.map((m) => (
+            <button key={m.id} type="button" className={open === m.id ? 'on' : ''} aria-expanded={open === m.id} onPointerEnter={enter(m.id)} onClick={() => setOpen(m.id)}>
+              {m.label}<ChevronDown size={16} />
             </button>
-            <button
-              type="button"
-              className={`po-nav-item${openMenu === 'usecases' ? ' open' : ''}`}
-              onMouseEnter={() => enterMenu('usecases')}
-              onClick={() => setOpenMenu(openMenu === 'usecases' ? null : 'usecases')}
-            >
-              Use cases <ChevronDown size={14} className="po-chev" />
-            </button>
-            <button
-              type="button"
-              className={`po-nav-item${openMenu === 'resources' ? ' open' : ''}`}
-              onMouseEnter={() => enterMenu('resources')}
-              onClick={() => setOpenMenu(openMenu === 'resources' ? null : 'resources')}
-            >
-              Resources <ChevronDown size={14} className="po-chev" />
-            </button>
-            <Link to="/pricing" className="po-nav-item">Pricing</Link>
-          </nav>
-
-          <div className="po-nav-actions">
-            {user ? (
-              <Link to="/app" className="po-btn-blue">Open studio</Link>
-            ) : (
-              <>
-                <Link to="/login" className="po-login-link">Log in &rarr;</Link>
-                <Link to="/signup" className="po-btn-blue">
-                  <Plus size={15} strokeWidth={2.4} /> Start free
-                </Link>
-              </>
-            )}
-            <button
-              type="button"
-              className="po-burger"
-              aria-label="Toggle menu"
-              onClick={() => setMobileOpen((v) => !v)}
-            >
-              {mobileOpen ? <X size={18} /> : <Menu size={18} />}
-            </button>
-          </div>
-
-          {openMenu === 'modules' && (
-            <div className="po-mega" onMouseEnter={() => enterMenu('modules')}>
-              <div className="po-mega-grid-3">
-                <div>
-                  <p className="po-mega-label">Capture & Edit</p>
-                  <Link className="po-mega-link" to="/modules/upload"><span className="po-mega-ico"><Upload size={15} /></span><span><b>Upload</b><small>Video intake & FFprobe</small></span></Link>
-                  <Link className="po-mega-link" to="/modules/timeline"><span className="po-mega-ico"><SlidersHorizontal size={15} /></span><span><b>Timeline</b><small>Handles & byte-range seek</small></span></Link>
-                  <Link className="po-mega-link" to="/modules/trim"><span className="po-mega-ico"><Scissors size={15} /></span><span><b>Trim</b><small>Speed, fades, and mute</small></span></Link>
-                </div>
-                <div>
-                  <p className="po-mega-label">Render & Export</p>
-                  <Link className="po-mega-link" to="/modules/aspect-presets"><span className="po-mega-ico"><Smartphone size={15} /></span><span><b>Aspect Presets</b><small>9:16, 4:5, 1:1, 16:9</small></span></Link>
-                  <Link className="po-mega-link" to="/modules/render-queue"><span className="po-mega-ico"><Gauge size={15} /></span><span><b>Render Queue</b><small>Background FFmpeg jobs</small></span></Link>
-                  <Link className="po-mega-link" to="/modules/formats"><span className="po-mega-ico"><Film size={15} /></span><span><b>Formats</b><small>MP4, WebM, and GIF</small></span></Link>
-                </div>
-                <div>
-                  <p className="po-mega-label">Manage</p>
-                  <Link className="po-mega-link" to="/modules/bulk-export"><span className="po-mega-ico"><Archive size={15} /></span><span><b>Bulk Export</b><small>Download batch as ZIP</small></span></Link>
-                  <Link className="po-mega-link" to="/modules/clip-history"><span className="po-mega-ico"><Clock size={15} /></span><span><b>Clip History</b><small>Search, filter & preview</small></span></Link>
-                  <Link className="po-mega-link" to="/modules/workspaces"><span className="po-mega-ico"><FolderKanban size={15} /></span><span><b>Workspaces</b><small>Shows & client isolation</small></span></Link>
-                </div>
-              </div>
-              <div className="po-mega-foot">
-                <Link to="/modules">See all modules &rarr;</Link>
-              </div>
-            </div>
-          )}
-
-          {openMenu === 'usecases' && (
-            <div className="po-mega" onMouseEnter={() => enterMenu('usecases')}>
-              <div className="po-mega-grid-2">
-                {USE_CASES.map(({ slug, title, shortDesc, Icon }) => (
-                  <Link key={slug} className="po-mega-link" to={`/use-cases/${slug}`}>
-                    <span className="po-mega-ico"><Icon size={15} /></span>
-                    <span>
-                      <b>{title}</b>
-                      <small>{shortDesc}</small>
-                    </span>
-                  </Link>
+          ))}
+          <Link to="/pricing" onPointerEnter={enter(null)}>Pricing</Link>
+        </nav>
+        <div className="ck-nav-act">
+          {!user && <Link to="/login" className="ck-login"><LogIn size={18} />Log in</Link>}
+          <Link to={start[0]} className="ck-start"><Zap size={15} fill="currentColor" />{start[1]}</Link>
+          <button type="button" className="ck-burger" aria-label={mobile ? 'Close menu' : 'Open menu'} aria-expanded={mobile} onClick={() => setMobile(!mobile)}>{mobile ? <X size={22} /> : <Menu size={22} />}</button>
+        </div>
+        {menu && (
+          <div className="ck-mega-pos" onPointerEnter={enter(menu.id)}>
+            <div className="ck-mega" key={menu.id} style={{ '--w': `${menu.width}px` }}>
+              <div className="ck-mega-cols" style={{ gridTemplateColumns: `repeat(${menu.cols.length}, minmax(0, 1fr))` }}>
+                {menu.cols.map((c, i) => (
+                  <div key={i} className={c.dense ? 'ck-dense' : ''}>{c.title && <p>{c.title}</p>}{c.links.map((l) => <MenuLink key={l.to} l={l} onClick={() => setOpen(null)} />)}</div>
                 ))}
               </div>
-              <div className="po-mega-foot">
-                <Link to="/use-cases">All use cases &rarr;</Link>
-              </div>
+              <div className="ck-mega-foot"><span>{menu.note}</span><Link to={menu.all[0]} onClick={() => setOpen(null)}>{menu.all[1]}<ArrowRight size={16} /></Link></div>
             </div>
-          )}
-
-          {openMenu === 'resources' && (
-            <div className="po-mega" style={{ width: 520 }} onMouseEnter={() => enterMenu('resources')}>
-              <div className="po-mega-grid-2">
-                <div>
-                  <p className="po-mega-label">Workflow</p>
-                  <Link className="po-mega-link" to="/how-it-works"><span className="po-mega-ico"><Gauge size={15} /></span><span><b>How it works</b><small>4-step clipping pipeline</small></span></Link>
-                  <Link className="po-mega-link" to="/modules/integrations"><span className="po-mega-ico"><Webhook size={15} /></span><span><b>Integrations</b><small>Webhooks & optional WhatsApp</small></span></Link>
-                </div>
-                <div>
-                  <p className="po-mega-label">App Portal</p>
-                  <Link className="po-mega-link" to="/app/studio"><span className="po-mega-ico"><Scissors size={15} /></span><span><b>Clip Studio</b><small>Open editor workspace</small></span></Link>
-                  <Link className="po-mega-link" to="/app/clips"><span className="po-mega-ico"><Archive size={15} /></span><span><b>Clips Library</b><small>History & bulk ZIP export</small></span></Link>
-                </div>
-              </div>
-            </div>
-          )}
-        </header>
-
-        {mobileOpen && (
-          <div style={{ pointerEvents: 'auto', maxWidth: 420, margin: '10px auto 0', padding: 14, borderRadius: 20, background: '#fff', boxShadow: '0 20px 50px rgba(0,0,0,0.14)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <Link className="po-mega-link" to="/modules"><b>Modules</b></Link>
-            <Link className="po-mega-link" to="/use-cases"><b>Use cases</b></Link>
-            <Link className="po-mega-link" to="/how-it-works"><b>How it works</b></Link>
-            <Link className="po-mega-link" to="/pricing"><b>Pricing</b></Link>
-            <Link className="po-mega-link" to="/login"><b>Log in</b></Link>
           </div>
         )}
-      </div>
+      </header>
 
-      <main id="main">{children}</main>
-
-      <footer className="po-footer">
-        <div className="po-wrap">
-          <div className="po-foot-grid">
-            <div>
-              <Link to="/" className="po-brand">
-                <span className="po-brand-mark"><Scissors size={16} strokeWidth={2.3} /></span>
-                <span>Clipy</span>
-              </Link>
-              <p style={{ margin: '14px 0 0', fontSize: 13.5, color: 'var(--po-muted)', maxWidth: 260, lineHeight: 1.55 }}>
-                Clip once, render in the background with FFmpeg, and export single clips or bulk ZIP archives.
-              </p>
-            </div>
-            <div className="po-foot-col">
-              <h4>Modules</h4>
-              <Link to="/modules/upload">Upload</Link>
-              <Link to="/modules/timeline">Timeline</Link>
-              <Link to="/modules/trim">Trim</Link>
-              <Link to="/modules/aspect-presets">Aspect Presets</Link>
-              <Link to="/modules/render-queue">Render Queue</Link>
-            </div>
-            <div className="po-foot-col">
-              <h4>Export</h4>
-              <Link to="/modules/formats">Formats</Link>
-              <Link to="/modules/bulk-export">Bulk Export</Link>
-              <Link to="/modules/clip-history">Clip History</Link>
-              <Link to="/modules/workspaces">Workspaces</Link>
-              <Link to="/modules/integrations">Integrations</Link>
-            </div>
-            <div className="po-foot-col">
-              <h4>Use cases</h4>
-              <Link to="/use-cases/podcasts">Podcasts</Link>
-              <Link to="/use-cases/live-streams">Live streams</Link>
-              <Link to="/use-cases/short-form-creators">Short-form</Link>
-              <Link to="/use-cases/product-demos">Product demos</Link>
-              <Link to="/use-cases/agencies-teams">Agencies</Link>
-            </div>
-            <div className="po-foot-col">
-              <h4>Account</h4>
-              <Link to="/pricing">Pricing</Link>
-              <Link to="/how-it-works">How it works</Link>
-              <Link to="/login">Log in</Link>
-              <Link to="/signup">Start free</Link>
-              <Link to="/app/studio">Clip Studio</Link>
-            </div>
+      <div className={`ck-sheet${mobile ? ' on' : ''}`} inert={!mobile} data-lenis-prevent>
+        {MENUS.map((m) => (
+          <div key={m.id} className={`ck-acc${section === m.id ? ' on' : ''}`}>
+            <button type="button" aria-expanded={section === m.id} onClick={() => setSection(section === m.id ? null : m.id)}>{m.label}<ChevronDown size={20} /></button>
+            <div className="ck-acc-body"><div inert={section !== m.id}>
+              {m.cols.map((c, i) => <React.Fragment key={i}>{c.title && <p>{c.title}</p>}<div className={c.dense ? 'ck-dense' : ''}>{c.links.map((l) => <MenuLink key={l.to} l={l} onClick={() => setMobile(false)} />)}</div></React.Fragment>)}
+              <Link className="ck-all" to={m.all[0]} onClick={() => setMobile(false)}>{m.all[1]}<ArrowRight size={16} /></Link>
+            </div></div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, paddingTop: 18, borderTop: '1px solid var(--po-border)', fontSize: 12.5, color: 'var(--po-muted)' }}>
-            <span>&copy; 2026 Clipy. All rights reserved.</span>
-            <span><span className="po-live-dot" />Live FFmpeg Engine</span>
-          </div>
+        ))}
+        <Link className="ck-sheet-link" to="/pricing">Pricing</Link>
+        <div className="ck-sheet-act">
+          {!user && <Link to="/login" className="ck-login"><LogIn size={18} />Log in</Link>}
+          <Link to={start[0]} className="ck-start"><Zap size={15} fill="currentColor" />{start[1]}</Link>
         </div>
-        <div className="po-watermark" aria-hidden="true">Clipy</div>
+      </div>
+    </div>
+  );
+}
+
+const FOOT = [
+  ['Clip for', PLATFORMS.map((p) => [`/platforms/${p.slug}`, p.name])],
+  ['Features', MODULES.map((m) => [`/modules/${m.slug}`, m.name])],
+  ['Customers', USE_CASES.map((u) => [`/customers/${u.slug}`, u.title])],
+  ['Routes', CONVERSIONS.map((c) => [`/convert/${c.slug}`, c.name])],
+  ['Resources', [...INTEGRATIONS.map((i) => [`/integrations/${i.slug}`, i.name]), ...RESOURCES.slice(0, 4).map((r) => [r.to, r.name]), ['/compare', 'Compare'], ['/how-it-works', 'How it works'], ['/pricing', 'Pricing']]]
+];
+
+export function PublicLayout({ children }) {
+  const [promo, setPromo] = useState(() => OFFER_ENDS > Date.now());
+  const endPromo = useRef(() => setPromo(false)).current;
+  return (
+    <div className={`po-page ck${promo ? ' has-promo' : ''}`}>
+      {promo && <PromoBar onEnd={endPromo} />}
+      <Nav />
+      <main id="main">{children}</main>
+      <footer className="ck-footer">
+        <div className="po-wrap">
+          <div className="ck-foot-grid">
+            {FOOT.map(([title, links]) => (
+              <div key={title}><h4>{title}</h4>{links.map(([to, name]) => <Link key={to} to={to}>{name}</Link>)}</div>
+            ))}
+          </div>
+          <div className="ck-foot-end"><Brand /><span>&copy; 2026 Clipy</span></div>
+        </div>
+        <div className="ck-word" aria-hidden="true">{'Clipy'.split('').map((c, i) => <span key={i} style={{ animationDelay: `${i * 0.18}s` }}>{c}</span>)}</div>
       </footer>
       <ChatWidget />
     </div>

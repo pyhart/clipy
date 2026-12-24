@@ -14,9 +14,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "node --no-warnings server/index.js",
+    "mcp": "node scripts/mcp.mjs",
     "check:ffmpeg": "node scripts/check-ffmpeg.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/urbanist": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
     "archiver": "^7.0.1",
     "express": "^5.1.0",
     "framer-motion": "^15.0.3",

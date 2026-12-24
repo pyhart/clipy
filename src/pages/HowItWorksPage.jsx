@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronDown } from 'lucide-react';
-import { PublicLayout } from '../components/PublicLayout.jsx';
+import { Page, PageHero } from '../components/PageKit.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const SHORTCUTS = [
@@ -32,12 +32,8 @@ export function HowItWorksPage() {
   const [openFaq, setOpenFaq] = useState(0);
 
   return (
-    <PublicLayout>
-      <section className="s-page-hero">
-        <div className="s-wrap">
-          <h1>How it works</h1>
-        </div>
-      </section>
+    <Page title="How it works">
+      <PageHero title="From upload to" chip="export" />
 
       <section className="s-sec" style={{ paddingTop: 28 }}>
         <div className="s-wrap">
@@ -202,6 +198,6 @@ export function HowItWorksPage() {
           </div>
         </div>
       </section>
-    </PublicLayout>
+    </Page>
   );
 }

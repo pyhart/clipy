@@ -39,6 +39,7 @@ clipy/
   scripts/
     dev.mjs              # Cross-platform dev launcher (API + Vite)
     check-ffmpeg.mjs     # FFmpeg/FFprobe detection helper
+    mcp.mjs              # MCP server for Claude and other AI clients
   server/
     config.js            # Env loading and storage directories
     db.js                # SQLite WAL schema and helpers
@@ -51,12 +52,12 @@ clipy/
       ffmpeg.js          # FFmpeg probe, thumbnail, and render engine
       queue.js           # Background render worker queue
   src/
-    components/          # PublicLayout, AppShell, Motion, SmoothScroll, ChatWidget
+    components/          # PublicLayout, PageKit, Hero, Workflow, AppShell, Motion
     context/             # AuthContext, ToastContext
-    data/                # Shared catalog for module and use-case routes
+    data/                # catalog.js (features, customers), site.js (all other public pages)
     lib/                 # API client, formatters, theme helper
-    pages/               # Home, Modules, Use Cases, How It Works, Pricing, Auth, App pages
-    styles/              # tokens.css, home.css, pages.css, postonce.css, app.css
+    pages/               # Home, ProductPages, ResourcePages, ToolViews, Pricing, Auth, App pages
+    styles/              # tokens.css, home.css, pages.css, postonce.css, app.css, clipy-site.css
 ```
 
 ## Requirements
@@ -194,6 +195,24 @@ Put Nginx, Caddy, or Cloudflare Tunnel in front of `http://127.0.0.1:4000` with 
 - `npm run preview`: Previews the built `dist/` bundle locally.
 - `npm start`: Starts the production server serving both `/api` and `dist/`.
 - `npm run check:ffmpeg`: Prints FFmpeg and FFprobe detection status.
+
+- `npm run mcp`: Starts the MCP server over stdio.
+
+## Public Pages
+
+| Menu | Routes |
+| --- | --- |
+| Customers | `/customers`, `/customers/:slug` |
+| Product | `/platforms`, `/convert`, `/modules`, each with `/:slug` pages |
+| Integrations | `/integrations`, `/integrations/:slug` |
+| Resources | `/blog`, `/tools`, `/help`, `/affiliate`, `/compare` |
+| Pricing | `/pricing` |
+
+Edit the text in `src/data/site.js` and `src/data/catalog.js`. Adding an entry there creates its page and its card.
+
+## MCP Server
+
+`scripts/mcp.mjs` lets an AI client list sources, cut clips and check renders. Set `CLIPY_URL` and either `CLIPY_TOKEN` or `CLIPY_EMAIL` with `CLIPY_PASSWORD`. The setup file for Claude is shown at `/integrations/claude`.
 
 ## Author
 

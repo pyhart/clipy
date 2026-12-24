@@ -1,24 +1,39 @@
-import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import React, { Suspense, lazy } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { SmoothScrollProvider } from './components/SmoothScroll.jsx';
 import { HomePage } from './pages/HomePage.jsx';
-import { ModulesPage } from './pages/ModulesPage.jsx';
-import { ModuleDetailPage } from './pages/ModuleDetailPage.jsx';
-import { UseCasesPage } from './pages/UseCasesPage.jsx';
-import { UseCaseDetailPage } from './pages/UseCaseDetailPage.jsx';
-import { HowItWorksPage } from './pages/HowItWorksPage.jsx';
-import { PricingPage } from './pages/PricingPage.jsx';
-import { AuthPage } from './pages/AuthPage.jsx';
-import { AppShell } from './components/AppShell.jsx';
-import { DashboardPage } from './pages/DashboardPage.jsx';
-import { StudioPage } from './pages/StudioPage.jsx';
-import { SourcesPage } from './pages/SourcesPage.jsx';
-import { ClipsPage } from './pages/ClipsPage.jsx';
-import { HistoryPage } from './pages/HistoryPage.jsx';
-import { WorkspacesPage } from './pages/WorkspacesPage.jsx';
-import { SettingsPage } from './pages/SettingsPage.jsx';
+
+/* Pages load on demand so phones only download what they open. */
+const pick = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const product = () => import('./pages/ProductPages.jsx');
+const resource = () => import('./pages/ResourcePages.jsx');
+const HowItWorksPage = pick(() => import('./pages/HowItWorksPage.jsx'), 'HowItWorksPage');
+const PricingPage = pick(() => import('./pages/PricingPage.jsx'), 'PricingPage');
+const AuthPage = pick(() => import('./pages/AuthPage.jsx'), 'AuthPage');
+const AppShell = pick(() => import('./components/AppShell.jsx'), 'AppShell');
+const DashboardPage = pick(() => import('./pages/DashboardPage.jsx'), 'DashboardPage');
+const StudioPage = pick(() => import('./pages/StudioPage.jsx'), 'StudioPage');
+const SourcesPage = pick(() => import('./pages/SourcesPage.jsx'), 'SourcesPage');
+const ClipsPage = pick(() => import('./pages/ClipsPage.jsx'), 'ClipsPage');
+const HistoryPage = pick(() => import('./pages/HistoryPage.jsx'), 'HistoryPage');
+const WorkspacesPage = pick(() => import('./pages/WorkspacesPage.jsx'), 'WorkspacesPage');
+const SettingsPage = pick(() => import('./pages/SettingsPage.jsx'), 'SettingsPage');
+
+const PUBLIC = [
+  ['/modules', product, 'ModulesPage'], ['/modules/:slug', product, 'ModuleDetailPage'],
+  ['/customers', product, 'CustomersPage'], ['/customers/:slug', product, 'CustomerPage'],
+  ['/platforms', product, 'PlatformsPage'], ['/platforms/:slug', product, 'PlatformPage'],
+  ['/convert', product, 'ConversionsPage'], ['/convert/:slug', product, 'ConversionPage'],
+  ['/integrations', product, 'IntegrationsPage'], ['/integrations/:slug', product, 'IntegrationPage'],
+  ['/blog', resource, 'BlogPage'], ['/blog/:slug', resource, 'PostPage'],
+  ['/tools', resource, 'ToolsPage'], ['/tools/:slug', resource, 'ToolPage'],
+  ['/help', resource, 'HelpPage'], ['/affiliate', resource, 'AffiliatePage'],
+  ['/compare', resource, 'ComparePage'], ['/compare/:slug', resource, 'CompareDetailPage']
+].map(([path, load, name]) => ({ path, View: pick(load, name) }));
+
+const OldUseCase = () => <Navigate to={`/customers/${useParams().slug}`} replace />;
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -39,12 +54,12 @@ export default function App() {
       <ToastProvider>
         <BrowserRouter>
           <SmoothScrollProvider>
+          <Suspense fallback={<div style={{ minHeight: '100vh' }} />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
-            <Route path="/modules" element={<ModulesPage />} />
-            <Route path="/modules/:slug" element={<ModuleDetailPage />} />
-            <Route path="/use-cases" element={<UseCasesPage />} />
-            <Route path="/use-cases/:slug" element={<UseCaseDetailPage />} />
+            {PUBLIC.map(({ path, View }) => <Route key={path} path={path} element={<View />} />)}
+            <Route path="/use-cases" element={<Navigate to="/customers" replace />} />
+            <Route path="/use-cases/:slug" element={<OldUseCase />} />
             <Route path="/how-it-works" element={<HowItWorksPage />} />
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/login" element={<AuthPage mode="login" />} />
@@ -67,6 +82,7 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
           </SmoothScrollProvider>
         </BrowserRouter>
       </ToastProvider>

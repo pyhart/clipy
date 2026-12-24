@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Minus } from 'lucide-react';
-import { PublicLayout } from '../components/PublicLayout.jsx';
+import { Page, PageHero } from '../components/PageKit.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const PLANS = [
@@ -67,10 +67,8 @@ export function PricingPage() {
   const [annual, setAnnual] = useState(true);
 
   return (
-    <PublicLayout>
-      <section className="s-page-hero">
-        <div className="s-wrap">
-          <h1>Pricing</h1>
+    <Page title="Pricing">
+      <PageHero title="Unlimited" chip="clips.">
           <div className="bill-toggle" role="group" aria-label="Billing cycle">
             <button type="button" className={!annual ? 'active' : ''} onClick={() => setAnnual(false)}>
               Monthly
@@ -79,8 +77,7 @@ export function PricingPage() {
               Annual
             </button>
           </div>
-        </div>
-      </section>
+      </PageHero>
 
       <section className="s-sec">
         <div className="s-wrap">
@@ -142,6 +139,6 @@ export function PricingPage() {
           </div>
         </div>
       </section>
-    </PublicLayout>
+    </Page>
   );
 }
