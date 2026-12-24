@@ -14,7 +14,7 @@ export function AuthFrame({ title, chip, onSubmit, children }) {
   return (
     <div className="auth-page">
       {STICKERS.map(([icon, pos, r], i) => (
-        <motion.img key={icon} className="auth-st" style={pos} src={`/icons/social/${icon}.svg`} alt="" initial={{ opacity: 0, scale: 0.3, y: 40, rotate: 0 }} animate={{ opacity: 1, scale: 1, y: 0, rotate: r }} transition={{ duration: 0.7, delay: 0.1 + i * 0.05, ease: [0.22, 1, 0.36, 1] }} />
+        <motion.img key={icon} className="auth-st" style={pos} src={`/icons/stickers/${icon}.webp`} alt="" initial={{ opacity: 0, scale: 0.3, y: 40, rotate: 0 }} animate={{ opacity: 1, scale: 1, y: 0, rotate: r }} transition={{ duration: 0.7, delay: 0.1 + i * 0.05, ease: [0.22, 1, 0.36, 1] }} />
       ))}
       <h1 className="ck-rise">{title} <span className="ck-glass">{chip}</span></h1>
       <div className="auth-frame ck-rise" style={{ '--d': '110ms' }}>

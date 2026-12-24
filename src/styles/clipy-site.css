@@ -69,6 +69,8 @@
 .ck-hero h1 > span { display: block; }
 .ck-glass { display: inline-block; padding: 0 0.26em 0.05em; border-radius: 0.26em; line-height: 1.18; background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.24)); border: 1.5px solid rgba(255,255,255,.42); box-shadow: 0 8px 22px rgba(0,45,130,.14); }
 .ck-ctas { display: flex; justify-content: center; gap: 28px; margin-top: 44px; }
+/* The light runs around the button only while the mouse is on it. All the time, it looks like blinking. */
+.ck .po-shine-wrap::before, .auth-page .po-shine-wrap::before { opacity: 0; animation-play-state: paused; } .ck .po-shine-wrap:hover::before { opacity: 1; animation-play-state: running; }
 .ck .po-shine-wrap { border-radius: 18px; padding: 4px; background: rgba(140,196,255,.5); }
 .ck .po-shine-face { border-radius: 14px; padding: 19px 30px; font-size: 20px; font-weight: 700; }
 .ck .po-shine-white { color: #14181f; background: linear-gradient(180deg, #fff 40%, #dcebfd); }
@@ -78,16 +80,14 @@
 .ck-micro span { display: inline-flex; align-items: center; gap: 8px; }
 .ck-micro svg { fill: #fff; stroke: var(--hero); }
 .ck-pieces { position: absolute; inset: 0; pointer-events: none; }
-.ck-piece { position: absolute; top: var(--y); will-change: transform; }
-@keyframes ckDrift { to { transform: translateY(var(--drift)); } }
-@supports (animation-timeline: scroll()) { @media (prefers-reduced-motion: no-preference) {
-  .ck-piece, .ck-hero-mid { animation: ckDrift linear both; animation-timeline: scroll(root); animation-range: 0 900px; }
-  .ck-hero-mid { --drift: 44px; will-change: transform; }
-} }
+.ck-piece { position: absolute; top: var(--y); }
+@keyframes ckPiece { from { opacity: 0; transform: translate(var(--from), 60px) scale(0.25); } }
+.ck-piece-in { transform: rotate(var(--r)); animation: ckPiece 0.6s cubic-bezier(0.22, 1, 0.36, 1) var(--d) backwards; }
+@media (prefers-reduced-motion: reduce) { .ck-piece-in { animation: none; } }
 .ck-piece.ck-l { left: var(--x); }
 .ck-piece.ck-r { right: var(--x); }
-.ck-sticker img { width: var(--size); height: var(--size); object-fit: contain; }
-.ck-sticker img, .ck-ph-st { filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 9px 10px rgba(0,30,90,.28)); }
+/* The white edge and the shadow are part of the picture (icons/stickers). The icon itself is 60% of the picture, so the box is bigger. */
+.ck-sticker { --s: var(--size); } .ck-sticker img { display: block; width: calc(var(--s) * 5 / 3); height: calc(var(--s) * 5 / 3); margin: calc(var(--s) / -3); max-width: none; }
 .ck-stat-in { position: relative; width: 214px; height: 158px; padding: 20px; border-radius: 16px; overflow: hidden; text-align: left; color: rgba(255,255,255,.8); background: linear-gradient(140deg, rgba(255,255,255,.13), rgba(255,255,255,.06)); border: 1px solid rgba(255,255,255,.18); }
 .ck-stat.ck-l .ck-stat-in { padding-left: 52px; }
 .ck-stat small { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; }
@@ -143,7 +143,7 @@
 .ck-ph { position: relative; overflow: hidden; padding: 140px 0 130px; border-radius: 0 0 36px 36px; background: linear-gradient(180deg, #0a48a8, #1a86ff); color: #fff; text-align: center; }
 .ck-ph h1 { margin: 0; font-size: 58px; line-height: 1.22; font-weight: 700; color: #fff; text-wrap: balance; }
 .ck-ph .po-wrap { position: relative; z-index: 2; }
-.ck-ph-st { position: absolute; width: 46px; height: 46px; object-fit: contain; margin-top: 88px; }
+.ck-ph-st { position: absolute; width: 77px; height: 77px; margin: 73px -15px 0; }
 .ck-ph-st.ck-l { left: var(--x); }
 .ck-ph-st.ck-r { right: var(--x); }
 .ck-ph-kids { margin-top: 28px; }
@@ -328,7 +328,7 @@
   .ck-all { min-height: 48px; margin: 2px 4px 8px; font-size: 15px; }
   .ck-sheet-act { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; padding-top: 16px; }
   .ck-sheet .ck-login { background: #eef5fd; box-shadow: none; }
-  .ck-sticker img { width: calc(var(--size) * 0.82); height: calc(var(--size) * 0.82); }
+  .ck-sticker { --s: calc(var(--size) * 0.82); }
   .ck-piece.ck-l { left: calc(var(--x) * 0.3); } .ck-piece.ck-r { right: calc(var(--x) * 0.3); }
   .ck-hero h1 { font-size: 62px; }
   .ck-stage { grid-template-columns: 200px 1fr 390px; }
@@ -355,7 +355,7 @@
   .ck-hero h1 .ck-glass { display: table; margin: 4px auto 0; }
   .ck-piece { top: var(--my); }
   .ck-piece.ck-l { left: var(--mx); } .ck-piece.ck-r { right: var(--mx); }
-  .ck-sticker img { width: calc(var(--size) * 0.76); height: calc(var(--size) * 0.76); filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 6px 7px rgba(0,30,90,.26)); }
+  .ck-sticker { --s: calc(var(--size) * 0.76); }
   .ck-ctas { flex-direction: column; gap: 14px; max-width: 420px; margin: 32px auto 0; }
   .ck-ctas .po-shine-wrap, .ck-split .po-shine-wrap, .ck-preset .po-shine-wrap { width: 100%; }
   .ck-btn-deep { min-height: 60px; }

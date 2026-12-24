@@ -20,7 +20,7 @@ export function PageHero({ title, chip, after, children, crumbs, stickers }) {
   return (
     <section className={`ck-ph${stickers ? ' has-st' : ''}`}>
       {stickers && STICKERS.map(([icon, side, x, y, r], i) => (
-        <motion.img key={icon} className={`ck-ph-st ck-${side}`} src={`/icons/social/${icon}.svg`} alt="" style={{ '--x': x, top: y }} initial={{ opacity: 0, scale: 0.3, y: 40, rotate: 0 }} animate={{ opacity: 1, scale: 1, y: 0, rotate: r }} transition={{ duration: 0.7, delay: 0.1 + i * 0.05, ease: [0.22, 1, 0.36, 1] }} />
+        <motion.img key={icon} className={`ck-ph-st ck-${side}`} src={`/icons/stickers/${icon}.webp`} alt="" style={{ '--x': x, top: y }} initial={{ opacity: 0, scale: 0.3, y: 40, rotate: 0 }} animate={{ opacity: 1, scale: 1, y: 0, rotate: r }} transition={{ duration: 0.7, delay: 0.1 + i * 0.05, ease: [0.22, 1, 0.36, 1] }} />
       ))}
       <div className="po-wrap">
         {crumbs && <nav className="ck-crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link>{crumbs.map(([to, name]) => <React.Fragment key={to}><span>/</span><Link to={to}>{name}</Link></React.Fragment>)}</nav>}

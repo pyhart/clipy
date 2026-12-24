@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -25,22 +25,14 @@ const CARDS = [
   { label: 'To start', value: '$0', note: 'free for clippers', side: 'r', x: '-1.5%', y: 474, r: 9, line: 'M0 32 C40 34 80 22 120 26 S170 18 200 14' }
 ];
 
-/* The move while scrolling is plain CSS (ckDrift). The browser runs it together with the scroll itself, so nothing shakes on phones. */
+/* Nothing in here moves while the page scrolls. The pieces only come in once and follow the mouse a little. */
 function Piece({ p, i, nx, ny, children, className }) {
   const x = useTransform(nx, (v) => v * (p.depth || 16));
   const y = useTransform(ny, (v) => v * (p.depth || 16) * 0.8);
-  const vars = { '--x': p.x, '--y': `${p.y}px`, '--mx': p.mx, '--my': `${p.my}px`, '--size': `${p.size}px`, '--drift': i % 2 ? '-110px' : '-56px' };
+  const vars = { '--x': p.x, '--y': `${p.y}px`, '--mx': p.mx, '--my': `${p.my}px`, '--size': `${p.size}px`, '--r': `${p.r}deg`, '--from': p.side === 'l' ? '180px' : '-180px', '--d': `${50 + i * 20}ms` };
   return (
     <div className={`ck-piece ck-${p.side} ${className}`} style={vars}>
-      <motion.div style={{ x, y }}>
-        <motion.div
-          initial={{ opacity: 0, scale: 0.25, x: p.side === 'l' ? 180 : -180, y: 60, rotate: 0 }}
-          animate={{ opacity: 1, scale: 1, x: 0, y: 0, rotate: p.r }}
-          transition={{ duration: 0.6, delay: 0.05 + i * 0.02, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {children}
-        </motion.div>
-      </motion.div>
+      <motion.div style={{ x, y }}><div className="ck-piece-in">{children}</div></motion.div>
     </div>
   );
 }
@@ -52,29 +44,21 @@ export function Hero({ line1, line2, chip, cta = 'Start earning' }) {
   const nx = useSpring(rawX, { stiffness: 120, damping: 20, mass: 0.5 });
   const ny = useSpring(rawY, { stiffness: 120, damping: 20, mass: 0.5 });
 
-  /* Phones have no cursor, so tilting the device moves the icons instead. */
+  const scrolled = useRef(0);
   useEffect(() => {
-    if (!window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
-    let base = null;
-    const clamp = (v) => Math.max(-0.5, Math.min(0.5, v));
-    const onTilt = (e) => {
-      if (e.gamma == null || e.beta == null) return;
-      if (!base) base = { g: e.gamma, b: e.beta };
-      rawX.set(clamp((e.gamma - base.g) / 40));
-      rawY.set(clamp((e.beta - base.b) / 40));
-    };
-    window.addEventListener('deviceorientation', onTilt);
-    return () => window.removeEventListener('deviceorientation', onTilt);
-  }, [rawX, rawY]);
-
+    const onScroll = () => { scrolled.current = performance.now(); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  /* Only a real mouse counts. A finger that starts to scroll must not push the pieces around. */
   const onMove = (e) => {
+    if (e.pointerType !== 'mouse' || performance.now() - scrolled.current < 250) return;
     rawX.set(e.clientX / window.innerWidth - 0.5);
     rawY.set(e.clientY / window.innerHeight - 0.5);
   };
-  const onLeave = () => { rawX.set(0); rawY.set(0); };
 
   return (
-    <section className="ck-hero" onPointerMove={onMove} onPointerLeave={onLeave}>
+    <section className="ck-hero" onPointerMove={onMove}>
       <div className="ck-pieces" aria-hidden="true">
         {CARDS.map((c, i) => (
           <Piece key={c.label} p={c} i={i} nx={nx} ny={ny} className="ck-stat">
@@ -86,7 +70,7 @@ export function Hero({ line1, line2, chip, cta = 'Start earning' }) {
         ))}
         {PIECES.map((p, i) => (
           <Piece key={p.icon} p={p} i={i} nx={nx} ny={ny} className="ck-sticker">
-            <img src={`/icons/social/${p.icon}.svg`} alt="" />
+            <img src={`/icons/stickers/${p.icon}.webp`} alt="" />
           </Piece>
         ))}
       </div>
