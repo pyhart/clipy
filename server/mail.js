@@ -14,14 +14,14 @@ const box = mailReady() && nodemailer.createTransport({
   auth: e.SMTP_USER ? { user: e.SMTP_USER, pass: e.SMTP_PASS } : undefined, pool: true, maxConnections: 3, connectionTimeout: 15000, socketTimeout: 30000
 });
 
-const brand = () => { const r = db.prepare("SELECT value FROM settings WHERE key = 'brand'").get(); return r ? JSON.parse(r.value) : 'Clipy'; };
+const brand = async () => { const r = await db.prepare("SELECT value FROM settings WHERE key = 'brand'").get(); return r ? JSON.parse(r.value) : 'Clipy'; };
 const safe = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const oneLine = (s) => String(s).replace(/[\r\n]+/g, ' ').slice(0, 150);
 
 /* lines are plain text. button is [label, path or address]. */
 export async function sendMail({ to, subject, lines, button, replyTo, small }) {
   if (!box) throw new Error('Email is not set up');
-  const name = brand();
+  const name = await brand();
   const url = button && (button[1].startsWith('/') ? PUBLIC_URL + button[1] : button[1]);
   const html = `<div style="background:#f0f7ff;padding:32px 14px;font-family:Arial,sans-serif;color:#212121"><div style="max-width:520px;margin:auto;background:#fff;border-radius:18px;padding:30px">
 <div style="font-size:22px;font-weight:bold;color:#0a6bef;margin-bottom:20px">${safe(name)}</div>
@@ -32,4 +32,4 @@ ${small ? `<p style="font-size:13px;line-height:1.5;color:#666d77;margin:20px 0 
   await box.sendMail({ from: { name, address: e.MAIL_FROM }, to, replyTo, subject: oneLine(subject), text: plain, html });
 }
 /* For mail that nobody waits for. A failed mail must never break the action that caused it. */
-export const mailLater = (m) => { if (box) sendMail(m).catch((err) => console.error('Email was not sent:', err.message)); };
+export const mailLater = (m) => { if (box) db.after(() => sendMail(m).catch((err) => console.error('Email was not sent:', err.message))); };

@@ -6,8 +6,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { testDb } from './test-db.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clipy-test-'));
+const own = await testDb(dir);
 const PORT = 4099;
 const base = `http://127.0.0.1:${PORT}/api`;
 /* Stands in for Stripe, PayPal and Razorpay, so no real money or account is needed. */
@@ -25,7 +27,7 @@ const bank = http.createServer(async (req, res) => {
   if (req.url.endsWith('/capture')) orders[id].done = true;
   return say(req.url.includes('/captures/') ? orders.ORDER12345.capture : { purchase_units: [{ payments: { captures: [orders[id].capture] } }] });
 }).listen(4098, '127.0.0.1');
-const env = { ...process.env, PAYMENT_TEST_API: 'http://127.0.0.1:4098', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', PAYPAL_CLIENT_ID: 'x', PAYPAL_CLIENT_SECRET: 'x', RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'x', RAZORPAY_WEBHOOK_SECRET: 'rzpsec', DATA_DIR: dir, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true' };
+const env = { ...process.env, PAYMENT_TEST_API: 'http://127.0.0.1:4098', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', PAYPAL_CLIENT_ID: 'x', PAYPAL_CLIENT_SECRET: 'x', RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'x', RAZORPAY_WEBHOOK_SECRET: 'rzpsec', DATA_DIR: dir, DATABASE_URL: own.DATABASE_URL, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true' };
 const server = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env, stdio: ['ignore', 'ignore', 'inherit'] });
 const call = async (token, method, url, body) => {
   const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) });
@@ -225,5 +227,6 @@ try {
   bank.close();
   server.kill();
   await new Promise((r) => server.once('exit', r));
+  await own.remove();
   fs.rmSync(dir, { recursive: true, force: true });
 }

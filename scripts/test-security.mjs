@@ -6,9 +6,10 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { testDb } from './test-db.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clipy-safe-'));
+const own = await testDb(dir);
 const PORT = 4097;
 const base = `http://127.0.0.1:${PORT}/api`;
 /* Stands in for a mail service and keeps what it gets. */
@@ -38,7 +39,7 @@ const mail = async (to, subject) => {
   }
   throw new Error(`No "${subject}" mail for ${to}`);
 };
-const env = { ...process.env, DATA_DIR: dir, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true', SMTP_HOST: '127.0.0.1', SMTP_PORT: '4096', SMTP_TLS: 'false', SMTP_USER: '', MAIL_FROM: 'hello@example.test', MAX_STORAGE_GB: '0.000001', PROXY_SECRET: 'between-us', PUBLIC_URL: 'https://clips.example.test' };
+const env = { ...process.env, DATA_DIR: dir, DATABASE_URL: own.DATABASE_URL, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true', SMTP_HOST: '127.0.0.1', SMTP_PORT: '4096', SMTP_TLS: 'false', SMTP_USER: '', MAIL_FROM: 'hello@example.test', MAX_STORAGE_GB: '0.000001', PROXY_SECRET: 'between-us', PUBLIC_URL: 'https://clips.example.test' };
 const server = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
 let errors = '';
 server.stderr.on('data', (d) => { errors += d; });
@@ -55,10 +56,10 @@ try {
   assert.equal((await call(null, 'POST', '/auth/signup', { name: 'x', email: 'a@b.test,c@d.test', password: pass })).status, 400, 'one address only');
   const boss = (await join('boss')).token;
   const ann = (await join('ann')).token;
-  const db = new DatabaseSync(path.join(dir, 'clipy.db'));
+  const db = await own.open();
 
   /* Login tokens */
-  const saved = db.prepare('SELECT token FROM sessions').all().map((r) => r.token);
+  const saved = (await db.prepare('SELECT token FROM sessions').all()).map((r) => r.token);
   assert.ok(saved.length === 2 && saved.every((t) => t.startsWith('h:') && !t.includes(ann)), 'tokens are not readable in the database');
   assert.equal((await call(saved[1], 'GET', '/auth/me')).status, 401, 'a token from the database does not work');
 
@@ -77,7 +78,7 @@ try {
   const unknown = await call(null, 'POST', '/auth/forgot', { email: 'nobody@example.test' });
   assert.deepEqual([known.status, known.ok], [unknown.status, unknown.ok], 'nobody can find out who has an account');
   const reset = link(await mail('ann@example.test', 'Choose a new password'), 'reset');
-  assert.ok(!db.prepare('SELECT hash FROM auth_links').all().some((r) => r.hash.includes(reset)));
+  assert.ok(!(await db.prepare('SELECT hash FROM auth_links').all()).some((r) => r.hash.includes(reset)));
   assert.equal((await call(null, 'POST', '/auth/reset', { token: reset, password: 'short' })).status, 400);
   assert.equal((await call(null, 'POST', '/auth/reset', { token: reset, password: 'new-pass-22' })).status, 200);
   assert.equal((await call(null, 'POST', '/auth/reset', { token: reset, password: 'new-pass-33' })).status, 400);
@@ -88,7 +89,7 @@ try {
   const a2 = (await login('ann', 'new-pass-22')).token;
   await call(null, 'POST', '/auth/forgot', { email: 'ann@example.test' });
   const old = link(await mail('ann@example.test', 'Choose a new password'), 'reset');
-  db.prepare('UPDATE auth_links SET expires_at = 1').run();
+  await db.prepare('UPDATE auth_links SET expires_at = 1').run();
   assert.equal((await call(null, 'POST', '/auth/reset', { token: old, password: 'new-pass-44' })).status, 400, 'old links stop working');
 
   /* Devices, new email, payment details */
@@ -183,7 +184,7 @@ try {
   const flood = await Promise.all(Array.from({ length: 950 }, () => fetch(`${base}/site`, { headers: from('3.3.3.3') }).then((r) => r.text().then(() => r.status))));
   assert.ok(flood.includes(429) && flood.filter((s) => s === 200).length <= 900, 'floods are cut off');
   assert.equal((await call(null, 'GET', '/site', undefined, from('4.4.4.4'))).status, 200);
-  db.close();
+  await db.close();
   assert.equal(errors, '', 'nothing failed on the server');
   console.log('Security checks passed');
 } catch (err) {
@@ -193,6 +194,7 @@ try {
   smtp.close();
   server.kill();
   await new Promise((r) => { server.once('exit', r); if (server.exitCode !== null) r(); });
+  await own.remove();
   fs.rmSync(dir, { recursive: true, force: true });
   setTimeout(() => process.exit(), 200).unref();
 }

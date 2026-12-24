@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CONFIG, DATA_DIR, DIST_DIR } from './config.js';
-import { db } from './db.js';
+import { copyDatabase, db } from './db.js';
 
 /* Who is calling. Behind Cloudflare Pages the address comes in a header, which only counts together with the shared secret. */
 const SECRET = process.env.PROXY_SECRET || '';
@@ -58,10 +58,10 @@ export function ownSiteOnly(req, res, next) {
 }
 
 /* Stops one account from filling the disk. Runs before the upload is accepted. */
-export function roomFor(req, res, next) {
+export async function roomFor(req, res, next) {
   const size = Number(req.get('content-length')) || 0;
-  const n = (sql) => db.prepare(sql).get(req.auth.user.id).n;
-  const used = n('SELECT COALESCE(SUM(file_size), 0) AS n FROM sources WHERE user_id = ?') + n('SELECT COALESCE(SUM(output_size), 0) AS n FROM clips WHERE user_id = ?');
+  const n = async (sql) => (await db.prepare(sql).get(req.auth.user.id)).n;
+  const used = await n('SELECT COALESCE(SUM(file_size), 0) AS n FROM sources WHERE user_id = ?') + await n('SELECT COALESCE(SUM(output_size), 0) AS n FROM clips WHERE user_id = ?');
   if (used + size > CONFIG.maxStorageBytes) return res.status(413).json({ error: 'Your storage is full. Delete old videos or clips first.' });
   const disk = fs.statfsSync(DATA_DIR);
   if (disk.bavail * disk.bsize < size + 1024 ** 3) return res.status(507).json({ error: 'The server has no space left. Try again later.' });
@@ -69,16 +69,16 @@ export function roomFor(req, res, next) {
 }
 
 /* Once an hour: old logins and used links go, and the database is copied once a day. The last 7 copies stay. */
-export function housekeeping() {
+export async function housekeeping() {
   const now = Date.now();
-  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now);
-  db.prepare('DELETE FROM auth_links WHERE expires_at < ?').run(now);
-  if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) return;
+  await db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now);
+  await db.prepare('DELETE FROM auth_links WHERE expires_at < ?').run(now);
+  if (!await db.prepare('SELECT 1 FROM users LIMIT 1').get()) return;
   const dir = path.join(DATA_DIR, 'backups');
   fs.mkdirSync(dir, { recursive: true });
   const mine = () => fs.readdirSync(dir).filter((f) => /^auto-[\dT-]+\.db$/.test(f)).sort();
   const last = mine().at(-1);
   if (last && now - fs.statSync(path.join(dir, last)).mtimeMs < 24 * HOUR) return;
-  db.prepare('VACUUM INTO ?').run(path.join(dir, `auto-${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}.db`));
+  await copyDatabase(path.join(dir, `auto-${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}.db`));
   mine().slice(0, -7).forEach((f) => fs.rmSync(path.join(dir, f), { force: true }));
 }

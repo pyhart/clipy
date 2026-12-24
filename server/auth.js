@@ -23,20 +23,20 @@ export function verifyPassword(password, stored) {
 /* A made up password, checked when an email is unknown, so both cases take the same time. */
 export const NOBODY = hashPassword(crypto.randomBytes(16).toString('hex'));
 
-export function createSession(userId, activeWorkspaceId = null, agent = '') {
+export async function createSession(userId, activeWorkspaceId = null, agent = '') {
   const token = crypto.randomBytes(32).toString('hex');
   const now = Date.now();
   const expiresAt = now + CONFIG.sessionDays * 24 * 60 * 60 * 1000;
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO sessions (token, user_id, active_workspace_id, expires_at, created_at, seen_at, agent)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(keyOf(token), userId, activeWorkspaceId, expiresAt, now, now, String(agent || '').slice(0, 200));
   return { token, expiresAt };
 }
 
-export function deleteSession(token) {
+export async function deleteSession(token) {
   if (!token) return;
-  db.prepare('DELETE FROM sessions WHERE token = ?').run(keyOf(token));
+  await db.prepare('DELETE FROM sessions WHERE token = ?').run(keyOf(token));
 }
 
 export function parseCookies(req) {
@@ -84,32 +84,32 @@ export function clearSessionCookie(res) {
   );
 }
 
-export function getAuthContext(req) {
+export async function getAuthContext(req) {
   const raw = extractToken(req);
   if (!raw) return null;
   const token = keyOf(raw);
 
-  const sess = db.prepare(
+  const sess = await db.prepare(
     'SELECT token, user_id, active_workspace_id, expires_at, seen_at FROM sessions WHERE token = ?'
   ).get(token);
 
   if (!sess) return null;
   if (sess.expires_at < Date.now()) {
-    deleteSession(raw);
+    await deleteSession(raw);
     return null;
   }
 
-  const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(sess.user_id);
+  const userRow = await db.prepare('SELECT * FROM users WHERE id = ?').get(sess.user_id);
   if (!userRow || userRow.suspended) return null;
 
-  if (Date.now() - sess.seen_at > 10 * 60000) db.prepare('UPDATE sessions SET seen_at = ? WHERE token = ?').run(Date.now(), token);
+  if (Date.now() - sess.seen_at > 10 * 60000) await db.prepare('UPDATE sessions SET seen_at = ? WHERE token = ?').run(Date.now(), token);
 
-  const workspaces = getUserWorkspaces(userRow.id);
+  const workspaces = await getUserWorkspaces(userRow.id);
   const requestedWs = req.headers['x-workspace-id'] || req.query?.workspaceId || sess.active_workspace_id;
   let activeWorkspace = workspaces.find((w) => w.id === requestedWs) || workspaces[0] || null;
 
   if (activeWorkspace && sess.active_workspace_id !== activeWorkspace.id && !req.headers['x-workspace-id']) {
-    db.prepare('UPDATE sessions SET active_workspace_id = ? WHERE token = ?')
+    await db.prepare('UPDATE sessions SET active_workspace_id = ? WHERE token = ?')
       .run(activeWorkspace.id, token);
   }
 
@@ -121,8 +121,8 @@ export function getAuthContext(req) {
   };
 }
 
-export function requireAuth(req, res, next) {
-  const ctx = getAuthContext(req);
+export async function requireAuth(req, res, next) {
+  const ctx = await getAuthContext(req);
   if (!ctx) {
     return res.status(401).json({ error: 'Authentication required' });
   }

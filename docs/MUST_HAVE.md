@@ -20,7 +20,7 @@ The small things that are easy to forget, in plain words. The first part is done
 
 **Personal details.** Clips made in the editor lose the hidden place and camera details of the video. Error messages do not show how the server works. Creators do not see the email or payment details of clippers.
 
-**Database.** A copy is made every day and the last 7 stay on the server.
+**Database.** Clipy can use its own file or an online Postgres such as Neon or Supabase. A copy is made every day and the last 7 stay on the server.
 
 **Site details.** The admin can change the name, logo, browser icon, tab title, search text, picture for shared links, social links, terms and privacy.
 

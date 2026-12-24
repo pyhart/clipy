@@ -15,7 +15,7 @@
     "preview": "vite preview",
     "start": "node --no-warnings server/index.js",
     "mcp": "node scripts/mcp.mjs",
-    "test": "node scripts/test-market.mjs && node scripts/test-security.mjs",
+    "test": "node --no-warnings scripts/test-market.mjs && node --no-warnings scripts/test-security.mjs && node --no-warnings scripts/test-race.mjs",
     "admin": "node --no-warnings scripts/admin.mjs",
     "check:ffmpeg": "node scripts/check-ffmpeg.mjs"
   },
@@ -29,6 +29,7 @@
     "lucide-react": "^0.487.0",
     "multer": "^2.5.0",
     "nodemailer": "^11.1.0",
+    "pg": "^8.23.1",
     "qrcode-generator": "^2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

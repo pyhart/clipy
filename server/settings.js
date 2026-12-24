@@ -10,28 +10,27 @@ import { mailLater, mailReady } from './mail.js';
 import { broadcast, dropClients } from './services/events.js';
 
 /* Everything the admin panel controls apart from money: settings, site edits, files, people and notifications. */
-db.exec(`
-  CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS site_edits (kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, key));
-  CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY, who TEXT NOT NULL, action TEXT NOT NULL, created_at INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS notifications (
-    id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    text TEXT NOT NULL,
-    link TEXT NOT NULL DEFAULT '',
-    read INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at DESC);
-`);
 
 export class Bad extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
-export const route = (fn) => (req, res) => {
-  try { fn(req, res); } catch (err) {
+/* A request that changes something counts as a whole or not at all, and the answer is sent only when it is saved.
+   "money" requests also wait for each other, so the same dollar is never counted twice. "outside" is for requests that talk to other companies first. */
+const answer = (run) => async (req, res) => {
+  try { await run(req, res); } catch (err) {
     if (!(err instanceof Bad)) throw err;
     res.status(err.status).json({ error: err.message });
   }
 };
+const step = (alone) => (fn) => answer(async (req, res) => {
+  if (req.method === 'GET') return fn(req, res);
+  const send = res.json;
+  let body;
+  res.json = (v) => { body = v; return res; };
+  try { await db.tx(() => fn(req, res), alone); } finally { res.json = send; }
+  return res.json(body);
+});
+export const route = step(false);
+export const money = step(true);
+export const outside = answer;
 export const text = (v, max) => String(v ?? '').trim().slice(0, max);
 export const isAdmin = (req) => req.auth.user.role === 'admin';
 export const requireAdmin = [requireAuth, (req, res, next) => (isAdmin(req) ? next() : res.status(403).json({ error: 'Admins only' }))];
@@ -72,38 +71,43 @@ const CLEAN = {
   banner: shape({ on: Boolean, style: (v) => (['christmas', 'snow', 'party', 'plain'].includes(v) ? v : 'plain'), color, tag: str(30), text: str(80), extra: str(60), button: str(30), link: siteLink, ends: day }),
   popup: shape({ on: Boolean, title: str(80), text: str(400), image: siteFile, button: str(30), link: siteLink, ends: day })
 };
-export function getSettings() {
+export async function getSettings() {
   const s = structuredClone(DEFAULTS);
-  for (const { key, value } of db.prepare('SELECT key, value FROM settings').all()) {
+  for (const { key, value } of await db.prepare('SELECT key, value FROM settings').all()) {
     if (!(key in s)) continue;
     const v = JSON.parse(value);
     s[key] = v && typeof v === 'object' && !Array.isArray(v) ? { ...s[key], ...v } : v;
   }
   return s;
 }
-export const signupsOpen = () => CONFIG.signupsEnabled && getSettings().signups;
+export const signupsOpen = async () => CONFIG.signupsEnabled && (await getSettings()).signups;
 
 /* ---------------- Notifications ---------------- */
-export function notify(userId, message, link = '', quiet = false) {
-  db.prepare('INSERT INTO notifications (id, user_id, text, link, created_at) VALUES (?, ?, ?, ?, ?)').run(newId('ntf'), userId, message, link, Date.now());
-  broadcast('notice', { text: message }, { userId });
+/* Never the same time twice, so the newest one is always on top. */
+let last = 0;
+const now = () => { last = Math.max(Date.now(), last + 1); return last; };
+export async function notify(userId, message, link = '', quiet = false) {
+  await db.prepare('INSERT INTO notifications (id, user_id, text, link, created_at) VALUES (?, ?, ?, ?, ?)').run(newId('ntf'), userId, message, link, now());
+  db.after(() => broadcast('notice', { text: message }, { userId }));
   if (quiet || !mailReady()) return;
-  const u = db.prepare('SELECT email, name FROM users WHERE id = ? AND verified = 1 AND email_notices = 1 AND suspended = 0').get(userId);
+  const u = await db.prepare('SELECT email, name FROM users WHERE id = ? AND verified = 1 AND email_notices = 1 AND suspended = 0').get(userId);
   if (u) mailLater({ to: u.email, subject: message, lines: [`Hi ${u.name},`, message], button: ['Open', link || '/app'], small: 'You can turn these emails off in Settings.' });
 }
-export const notifyAdmins = (message, link) => db.prepare("SELECT id FROM users WHERE role = 'admin' AND suspended = 0").all().forEach((u) => notify(u.id, message, link));
+export async function notifyAdmins(message, link) {
+  for (const u of await db.prepare("SELECT id FROM users WHERE role = 'admin' AND suspended = 0").all()) await notify(u.id, message, link);
+}
 
 export const site = express.Router();
 
 /* Public: what every page needs before it draws. Payment details are never in here. */
-site.get('/site', route((_req, res) => {
-  const { payMethods, terms, privacy, ...s } = getSettings();
+site.get('/site', route(async (_req, res) => {
+  const { payMethods, terms, privacy, ...s } = await getSettings();
   const edits = { text: {}, link: {}, media: {} };
-  for (const e of db.prepare('SELECT kind, key, value FROM site_edits').all()) edits[e.kind][e.key] = e.value;
-  res.set('Cache-Control', 'no-cache').json({ ...s, terms: Boolean(terms), privacy: Boolean(privacy), mail: mailReady(), signups: signupsOpen(), edits });
+  for (const e of await db.prepare('SELECT kind, key, value FROM site_edits').all()) edits[e.kind][e.key] = e.value;
+  res.set('Cache-Control', 'no-cache').json({ ...s, terms: Boolean(terms), privacy: Boolean(privacy), mail: mailReady(), signups: await signupsOpen(), edits });
 }));
-site.get('/site/legal/:name', route((req, res) => {
-  const body = ['terms', 'privacy'].includes(req.params.name) && getSettings()[req.params.name];
+site.get('/site/legal/:name', route(async (req, res) => {
+  const body = ['terms', 'privacy'].includes(req.params.name) && (await getSettings())[req.params.name];
   if (!body) throw new Bad('Page not found', 404);
   res.json({ text: body });
 }));
@@ -117,44 +121,43 @@ site.get('/site/files/:name', (req, res) => {
   res.sendFile(req.params.name, { root: FILES, maxAge: '30d', immutable: true }, (err) => { if (err && !res.headersSent) res.status(404).json({ error: 'File not found' }); });
 });
 
-site.get('/notifications', requireAuth, route((req, res) => {
+site.get('/notifications', requireAuth, route(async (req, res) => {
   const me = req.auth.user.id;
   res.json({
-    unread: db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read = 0').get(me).n,
-    items: db.prepare('SELECT id, text, link, read, created_at AS createdAt FROM notifications WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 40').all(me)
+    unread: (await db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read = 0').get(me)).n,
+    items: await db.prepare('SELECT id, text, link, read, created_at AS createdAt FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 40').all(me)
   });
 }));
-site.post('/notifications/read', requireAuth, route((req, res) => {
-  db.prepare('UPDATE notifications SET read = 1 WHERE user_id = ?').run(req.auth.user.id);
+site.post('/notifications/read', requireAuth, route(async (req, res) => {
+  await db.prepare('UPDATE notifications SET read = 1 WHERE user_id = ?').run(req.auth.user.id);
   res.json({ ok: true });
 }));
 
 /* ---------------- Admin ---------------- */
 site.use('/admin', requireAdmin);
 
-site.get('/admin/settings', route((_req, res) => res.json({ settings: getSettings(), signupsLocked: !CONFIG.signupsEnabled })));
-site.put('/admin/settings', route((req, res) => {
-  const old = getSettings();
+site.get('/admin/settings', route(async (_req, res) => res.json({ settings: await getSettings(), signupsLocked: !CONFIG.signupsEnabled })));
+site.put('/admin/settings', route(async (req, res) => {
+  const old = await getSettings();
   const next = Object.entries(req.body || {}).filter(([k]) => Object.hasOwn(CLEAN, k)).map(([k, v]) => [k, CLEAN[k](v, old[k])]);
   if (!next.length) throw new Bad('Nothing to save');
-  const save = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value');
-  for (const [k, v] of next) save.run(k, JSON.stringify(v));
-  const names = { feePercent: `fee to ${getSettings().feePercent}%`, payMethods: 'ways to pay', banner: 'top bar', popup: 'pop-up', minPayout: 'smallest payout', minBudget: 'smallest budget', supportEmail: 'support email', signups: 'sign ups', brand: 'name', logo: 'logo', icon: 'browser icon', tagline: 'tab title', description: 'search text', shareImage: 'share picture', social: 'social links', terms: 'terms', privacy: 'privacy page' };
-  log(req, `Changed ${next.map(([k]) => names[k]).join(', ')}`);
-  res.json({ settings: getSettings() });
+  for (const [k, v] of next) await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(k, JSON.stringify(v));
+  const names = { feePercent: `fee to ${(await getSettings()).feePercent}%`, payMethods: 'ways to pay', banner: 'top bar', popup: 'pop-up', minPayout: 'smallest payout', minBudget: 'smallest budget', supportEmail: 'support email', signups: 'sign ups', brand: 'name', logo: 'logo', icon: 'browser icon', tagline: 'tab title', description: 'search text', shareImage: 'share picture', social: 'social links', terms: 'terms', privacy: 'privacy page' };
+  await log(req, `Changed ${next.map(([k]) => names[k]).join(', ')}`);
+  res.json({ settings: await getSettings() });
 }));
 
 /* One changed text, link or picture. An empty text hides it. "value: null" brings the original back. */
-site.put('/admin/edits', route((req, res) => {
+site.put('/admin/edits', route(async (req, res) => {
   const { kind, key, value } = req.body || {};
   if (!['text', 'link', 'media'].includes(kind) || typeof key !== 'string' || !key.trim() || key.length > 4000) throw new Bad('Unknown part of the site');
-  if (value === null) db.prepare('DELETE FROM site_edits WHERE kind = ? AND key = ?').run(kind, key);
+  if (value === null) await db.prepare('DELETE FROM site_edits WHERE kind = ? AND key = ?').run(kind, key);
   else {
     const v = kind === 'text' ? String(value ?? '').slice(0, 4000) : kind === 'link' ? siteLink(value) : siteFile(value);
     if (kind !== 'text' && !v) throw new Bad(kind === 'link' ? 'Enter a link' : 'Upload a file');
-    db.prepare('INSERT INTO site_edits (kind, key, value) VALUES (?, ?, ?) ON CONFLICT (kind, key) DO UPDATE SET value = excluded.value').run(kind, key, v);
+    await db.prepare('INSERT INTO site_edits (kind, key, value) VALUES (?, ?, ?) ON CONFLICT (kind, key) DO UPDATE SET value = excluded.value').run(kind, key, v);
   }
-  log(req, `${value === null ? 'Brought back' : 'Edited'} site ${kind === 'media' ? 'picture or video' : kind}: ${key.trim().slice(0, 80)}`);
+  await log(req, `${value === null ? 'Brought back' : 'Edited'} site ${kind === 'media' ? 'picture or video' : kind}: ${key.trim().slice(0, 80)}`);
   res.json({ ok: true });
 }));
 
@@ -168,69 +171,69 @@ site.post('/admin/files', upload.single('file'), route((req, res) => {
   res.status(201).json({ url: `/api/site/files/${req.file.filename}` });
 }));
 
-site.get('/admin/users', route((_req, res) => {
-  res.json({ users: db.prepare(`SELECT u.id, u.name, u.email, u.role, u.account_type AS accountType, u.suspended, u.totp_secret <> '' AS twoStep, u.created_at AS createdAt,
+site.get('/admin/users', route(async (_req, res) => {
+  res.json({ users: (await db.prepare(`SELECT u.id, u.name, u.email, u.role, u.account_type AS accountType, u.suspended, u.totp_secret <> '' AS twoStep, u.created_at AS createdAt,
     (SELECT COUNT(*) FROM campaigns c WHERE c.owner_id = u.id) AS campaigns, (SELECT COUNT(*) FROM submissions s WHERE s.user_id = u.id) AS clips,
     (SELECT COALESCE(SUM(amount_cents), 0) / 100.0 FROM submissions s WHERE s.user_id = u.id AND s.status = 'approved') AS earned
-    FROM users u ORDER BY u.created_at DESC`).all().map((u) => ({ ...u, suspended: Boolean(u.suspended), twoStep: Boolean(u.twoStep) })) });
+    FROM users u ORDER BY u.created_at DESC`).all()).map((u) => ({ ...u, suspended: Boolean(u.suspended), twoStep: Boolean(u.twoStep) })) });
 }));
-const otherUser = (req) => {
-  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+const otherUser = async (req) => {
+  const u = await db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!u) throw new Bad('Account not found', 404);
   if (u.id === req.auth.user.id) throw new Bad('You cannot do this to your own account');
   return u;
 };
-site.patch('/admin/users/:id', route((req, res) => {
-  const u = otherUser(req);
+site.patch('/admin/users/:id', route(async (req, res) => {
+  const u = await otherUser(req);
   const { role, suspended, accountType } = req.body || {};
   if (['admin', 'user'].includes(role) && role !== u.role) {
-    db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, u.id);
-    log(req, `${role === 'admin' ? 'Made' : 'Removed'} ${u.email} ${role === 'admin' ? 'an' : 'as'} admin`);
+    await db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, u.id);
+    await log(req, `${role === 'admin' ? 'Made' : 'Removed'} ${u.email} ${role === 'admin' ? 'an' : 'as'} admin`);
   }
   if (typeof suspended === 'boolean') {
-    db.prepare('UPDATE users SET suspended = ? WHERE id = ?').run(suspended ? 1 : 0, u.id);
-    if (suspended) { db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id); dropClients(u.id); }
-    log(req, `${suspended ? 'Blocked' : 'Unblocked'} ${u.email}`);
+    await db.prepare('UPDATE users SET suspended = ? WHERE id = ?').run(suspended ? 1 : 0, u.id);
+    if (suspended) { await db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id); dropClients(u.id); }
+    await log(req, `${suspended ? 'Blocked' : 'Unblocked'} ${u.email}`);
   }
-  if (['creator', 'clipper'].includes(accountType)) db.prepare('UPDATE users SET account_type = ? WHERE id = ?').run(accountType, u.id);
+  if (['creator', 'clipper'].includes(accountType)) await db.prepare('UPDATE users SET account_type = ? WHERE id = ?').run(accountType, u.id);
   res.json({ ok: true });
 }));
-site.post('/admin/users/:id/password', route((req, res) => {
-  const u = otherUser(req);
+site.post('/admin/users/:id/password', route(async (req, res) => {
+  const u = await otherUser(req);
   const password = crypto.randomBytes(9).toString('base64url');
-  db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hashPassword(password), Date.now(), u.id);
-  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
-  log(req, `Reset the password of ${u.email}`);
+  await db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hashPassword(password), Date.now(), u.id);
+  await db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
+  await log(req, `Reset the password of ${u.email}`);
   res.json({ password });
 }));
 
 /* For someone who lost their phone and their backup codes. */
-site.post('/admin/users/:id/two-step-off', route((req, res) => {
-  const u = otherUser(req);
-  twoStepOff(u.id);
+site.post('/admin/users/:id/two-step-off', route(async (req, res) => {
+  const u = await otherUser(req);
+  await twoStepOff(u.id);
   mailLater({ to: u.email, subject: 'Two step login was turned off', lines: [`Hi ${u.name},`, 'An admin turned off two step login for your account. If you did not ask for this, write to support.'] });
-  log(req, `Turned off two step login for ${u.email}`);
+  await log(req, `Turned off two step login for ${u.email}`);
   res.json({ ok: true });
 }));
 
-site.post('/admin/notify', route((req, res) => {
+site.post('/admin/notify', route(async (req, res) => {
   const message = text(req.body?.text, 300);
   const link = siteLink(req.body?.link);
   if (!message) throw new Bad('Write a message');
   const to = text(req.body?.to, 160).toLowerCase();
-  const rows = to === 'all' ? db.prepare('SELECT id FROM users WHERE suspended = 0').all()
-    : ['creator', 'clipper'].includes(to) ? db.prepare('SELECT id FROM users WHERE suspended = 0 AND account_type = ?').all(to)
-      : db.prepare('SELECT id FROM users WHERE email = ?').all(to);
+  const rows = to === 'all' ? await db.prepare('SELECT id FROM users WHERE suspended = 0').all()
+    : ['creator', 'clipper'].includes(to) ? await db.prepare('SELECT id FROM users WHERE suspended = 0 AND account_type = ?').all(to)
+      : await db.prepare('SELECT id FROM users WHERE email = ?').all(to);
   if (!rows.length) throw new Bad('Nobody matches that');
-  rows.forEach((u) => notify(u.id, message, link, true));
-  log(req, `Sent a message to ${rows.length} ${rows.length === 1 ? 'person' : 'people'}: ${message.slice(0, 80)}`);
+  for (const u of rows) await notify(u.id, message, link, true);
+  await log(req, `Sent a message to ${rows.length} ${rows.length === 1 ? 'person' : 'people'}: ${message.slice(0, 80)}`);
   res.json({ sent: rows.length });
 }));
 
 /* The first page people and search engines get, already with the name, icon and texts from the settings. */
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-export function dress(html, base) {
-  const s = getSettings();
+export async function dress(html, base) {
+  const s = await getSettings();
   const title = `${s.brand} | ${s.tagline || 'Get paid to clip videos'}`;
   const about = s.description || 'Creators post campaigns. Clippers cut short clips, post them and get paid for the views.';
   const tags = [['og:title', title], ['og:description', about], ['og:type', 'website'], ...(s.shareImage ? [['og:image', base + s.shareImage], ['twitter:card', 'summary_large_image']] : [])];
@@ -239,4 +242,4 @@ export function dress(html, base) {
     .replace(/<link rel="icon"[^>]*>/, (m) => (s.icon || s.logo ? `<link rel="icon" href="${esc(s.icon || s.logo)}" />` : m));
 }
 
-site.get('/admin/log', route((_req, res) => res.json({ items: db.prepare('SELECT id, who, action, created_at AS createdAt FROM admin_log ORDER BY id DESC LIMIT 60').all() })));
+site.get('/admin/log', route(async (_req, res) => res.json({ items: await db.prepare('SELECT id, who, action, created_at AS createdAt FROM admin_log ORDER BY id DESC LIMIT 60').all() })));

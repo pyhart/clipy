@@ -2,6 +2,8 @@
 
 ## The admin panel
 
+Log in and open `/app`, for example `https://your-domain.com/app`. The admin pages are in the menu on the left, under **Admin**. On a phone, press the menu button at the top.
+
 The first account made on the site is the admin. Sign up yourself before you share the address. To make someone else an admin, open **People**, or run `npm run admin -- make-admin <email>`.
 
 | Screen | What you do there |
@@ -95,6 +97,7 @@ Run these in the project folder on the server.
 | `npm run admin -- delete-user <email>` | Shows what would be deleted. Add `--yes` to do it |
 | `npm run admin -- stats` | Open campaigns, clips to review, clips to pay, storage used |
 | `npm run admin -- backup` | Copies the database while Clipy is running |
+| `npm run admin -- copy-in` | Fills a new Postgres database with everything from the file |
 
 Deleting a creator also deletes their campaigns and every clip clippers sent to them, including unpaid ones.
 
@@ -112,7 +115,10 @@ Copy `.env.example` to `.env` on your computer, or `.env.production.example` to 
 | --- | --- | --- |
 | `PORT` | `4000` | Port of the server. If you change it for development, change `vite.config.js` too |
 | `HOST` | `0.0.0.0` | `127.0.0.1` allows only this computer |
-| `DATA_DIR` | `./data` | Database, uploads, clips and thumbnails |
+| `DATA_DIR` | `./data` | The database file, uploads, clips and thumbnails |
+| `DATABASE_URL` | empty | Address of a Postgres database. Empty means the file in the data folder. See [choose a database](DEPLOYMENT.md#choose-a-database) |
+| `DATABASE_CA` | empty | Certificate file, needed for Supabase |
+| `DATABASE_CONNECTIONS` | `8` | Postgres connections open at the same time |
 | `FFMPEG_PATH`, `FFPROBE_PATH` | `ffmpeg`, `ffprobe` | Needed only when they are not on your PATH |
 | `MAX_UPLOAD_MB` | `2048` | Largest upload |
 | `RENDER_CONCURRENCY` | `2` | Clips made at the same time |
@@ -133,7 +139,9 @@ Copy `.env.example` to `.env` on your computer, or `.env.production.example` to 
 | `server/market.js` | Campaigns, sent clips, reviews, payments, budgets, payouts and refunds |
 | `server/gateways.js` | Stripe, PayPal and Razorpay |
 | `server/settings.js` | Site settings, site changes, people, notifications and the admin log |
-| `server/db.js` | Database tables and helpers |
+| `server/database.js` | Talks to SQLite or Postgres, so the rest of the code does not have to care |
+| `server/schema.js` | All database tables |
+| `server/db.js` | Opens the database, and helpers |
 | `server/services/` | Clip making with FFmpeg, the queue and live progress |
 | `src/data/site.js`, `src/data/catalog.js` | Text of the public pages |
 | `src/pages/HomePage.jsx` | Home page and price cards |
@@ -147,6 +155,16 @@ Copy `.env.example` to `.env` on your computer, or `.env.production.example` to 
 | `scripts/` | Dev launcher, admin commands, tests and the AI connection |
 
 Adding an entry to `src/data/site.js` or `src/data/catalog.js` creates its page, card and menu link. Do not start a page address with `/api`, because those go to the server.
+
+### Rules for database code
+
+- Write SQL once with `?` for values. It has to work in SQLite and Postgres.
+- Every database call needs `await`.
+- Wrap routes in `route(...)`. Then a request is saved as a whole or not at all. Use `money(...)` when it touches money, so two requests never use the same dollar.
+- Do not call another company inside these. Use `outside(...)` and `db.tx(...)` for the part that saves.
+- New tables go in `server/schema.js`, also in the `TABLES` list, or they are missing in backups.
+
+`npm test` uses SQLite. To run the same tests on Postgres, set `TEST_DATABASE_URL` to a server where you may make databases. Each test makes its own and removes it.
 
 ## Marketplace rules
 

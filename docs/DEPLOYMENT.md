@@ -1,6 +1,6 @@
 # Deployment
 
-Clipy needs one server that stays on, with a disk that keeps its files. It does not run on serverless hosting alone, because it stores a database and makes videos with FFmpeg.
+Clipy needs one server that stays on, with a disk that keeps its files. It does not run on serverless hosting alone, because it saves videos and makes clips with FFmpeg. The database can be on that server or somewhere else, see [choose a database](#choose-a-database).
 
 Before you open it to the public, read "What is not built" in the [admin guide](ADMIN_GUIDE.md).
 
@@ -69,6 +69,68 @@ The name, icon and texts from Admin settings appear when the page has loaded. Go
 
 Cloudflare limits the size of one upload on its plans, so large videos may fail this way. Options 1 and 2 have no such limit.
 
+## Choose a database
+
+Clipy works with two kinds. The site is the same with both.
+
+| Choice | Price | Take it when |
+| --- | --- | --- |
+| The file that comes with it (SQLite) | Free, no limits except your disk | You have one server. This is the easiest and the fastest |
+| Postgres: [Neon](https://neon.com/pricing), [Supabase](https://supabase.com/pricing), or your own | Free plans and paid plans | You want the data in another place than the server, or a company to look after it |
+
+What the free plans gave in December 2026. Check their pages, because this changes:
+
+| | Neon | Supabase |
+| --- | --- | --- |
+| Space | 1 GB for a project | 500 MB for a project |
+| When nobody visits | Sleeps after 5 minutes and wakes up by itself. The first visit is a little slower | Stops after about a week. You start it again by hand |
+| Limit | 100 hours of a full size computer a month, which is about 400 hours of the smallest one. After that it stops until the next month | See their page |
+
+Neon fits better if you want a free one, because it wakes up by itself. If people use your site all day, the free hours can run out, so look at a paid plan or use the file.
+
+Appwrite, PocketBase and Firebase do not work with Clipy. Their way of saving data is different, so the site would have to be written again for each. PocketBase uses SQLite inside, which Clipy already has.
+
+A free database is not a free server. Videos and clips are files in the data folder, so Clipy still needs a server with a disk.
+
+### Use Neon
+
+1. Make a project. Pick the place closest to your server. Each page asks the database a few things, so a far one makes the site slow.
+2. Press **Connect** and copy the address.
+3. Put it in `.env` as `DATABASE_URL=` and restart Clipy.
+
+### Use Supabase
+
+1. Make a project close to your server.
+2. Press **Connect** at the top and copy the address under **Session pooler**. Put your database password in it. The direct address does not work on most servers with the free plan, because it needs IPv6.
+3. Open **Database Settings**, then **SSL Configuration**, and press **Download Certificate**. Put the file on your server.
+4. Put both in `.env` and restart Clipy:
+
+```
+DATABASE_URL=postgresql://postgres.abc:password@aws-0-region.pooler.supabase.com:5432/postgres
+DATABASE_CA=/var/lib/clipy/supabase.crt
+```
+
+With Docker, copy the file in with `docker compose cp supabase.crt clipy:/data/supabase.crt` and use `/data/supabase.crt`.
+
+If your password has signs such as `@`, `#` or `/`, make a new one with only letters and numbers.
+
+### Use your own Postgres
+
+Put its address in `DATABASE_URL`. The connection must be encrypted, except on the same computer. If the database is in a private network without encryption, add `?sslmode=disable` to the address.
+
+### Move your data
+
+You can start with the file and move to Postgres later. Accounts, logins, campaigns and money records all move.
+
+1. Stop Clipy.
+2. Put `DATABASE_URL` in `.env`.
+3. Run `npm run admin -- copy-in`. It only fills an empty database, and the old file stays as it is.
+4. Start Clipy. The first lines in the log say which database it uses.
+
+With Docker, use `docker compose stop clipy` and then `docker compose run --rm clipy npm run admin -- copy-in`.
+
+To go back to the file: run `npm run admin -- backup`, stop Clipy, copy the new file from the `backups` folder to `clipy.db` in the data folder, take `DATABASE_URL` out of `.env` and start again. If there is an old `clipy.db`, move it and any `clipy.db-wal` and `clipy.db-shm` next to it to another folder first.
+
 ## Payments
 
 Add the keys of Stripe, PayPal or Razorpay to `.env`, restart, and add the webhook address in the company's dashboard. The steps are in the [admin guide](ADMIN_GUIDE.md#online-payments).
@@ -89,7 +151,7 @@ A copy of the database is made every day in `backups` inside the data folder. Th
 npm run admin -- backup
 ```
 
-This copies the database only. Uploads and clips are in the data folder, so copy that folder as well. Pictures and videos an admin adds to the site are in there too.
+The copy is one file, also when you use Postgres. This copies the database only. Uploads and clips are in the data folder, so copy that folder as well. Pictures and videos an admin adds to the site are in there too.
 
 ## Check that it works
 
@@ -105,4 +167,6 @@ Open `https://your-domain/api/health`, then sign up, post a test campaign and se
 | Server is slow while making clips | Set `RENDER_CONCURRENCY=1` |
 | Paid, but the campaign stays closed | Check the webhook address and secret, then look at the server log. You can still confirm it by hand in **Money** |
 | The payment page sends people to the wrong address | Set `PUBLIC_URL` and restart |
+| "The database could not be opened" | Check `DATABASE_URL`. "self-signed certificate" means that `DATABASE_CA` is missing |
+| Every page is slow | The database is far from the server. Move it closer, or use the file |
 | "Set BACKEND_URL" message | Add the variable in the Pages project and deploy again |

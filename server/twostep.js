@@ -28,14 +28,14 @@ function stepOf(secret, code, after = 0) {
 const clean = (v) => text(v, 40).replace(/[\s-]/g, '').toUpperCase();
 
 /* True when the code is right. Every code and backup code works only once. Ten wrong ones stop more tries for 15 minutes. */
-export function checkCode(user, value) {
+export async function checkCode(user, value) {
   const code = clean(value);
   const key = `code|${user.id}`;
   if (tries(key) >= 10) throw new Bad('Too many wrong codes. Wait 15 minutes and try again', 429);
   const step = /^\d{6}$/.test(code) && stepOf(user.totp_secret, code, user.totp_step);
   const ok = step
-    ? db.prepare('UPDATE users SET totp_step = ? WHERE id = ? AND totp_step < ?').run(step, user.id, step).changes
-    : db.prepare('DELETE FROM backup_codes WHERE user_id = ? AND hash = ?').run(user.id, keyOf(`${user.id}:${code}`)).changes;
+    ? (await db.prepare('UPDATE users SET totp_step = ? WHERE id = ? AND totp_step < ?').run(step, user.id, step)).changes
+    : (await db.prepare('DELETE FROM backup_codes WHERE user_id = ? AND hash = ?').run(user.id, keyOf(`${user.id}:${code}`))).changes;
   if (ok) forget(key); else hit(key, 10, HOUR / 4);
   return Boolean(ok);
 }
@@ -45,35 +45,35 @@ const rowOf = (req) => db.prepare('SELECT * FROM users WHERE id = ?').get(req.au
 const slow = limit('twostep', 30, HOUR);
 const needPassword = (req, row) => { if (!verifyPassword(String(req.body?.password || ''), row.password_hash)) throw new Bad('The password is not right'); };
 
-twostep.post('/auth/two-step/start', requireAuth, slow, route((req, res) => {
-  const row = rowOf(req);
+twostep.post('/auth/two-step/start', requireAuth, slow, route(async (req, res) => {
+  const row = await rowOf(req);
   if (row.totp_secret) throw new Bad('Two step login is already on');
   needPassword(req, row);
   const secret = newSecret();
-  db.prepare('UPDATE users SET totp_new = ? WHERE id = ?').run(secret, row.id);
-  const brand = encodeURIComponent(getSettings().brand.replaceAll(':', ' '));
+  await db.prepare('UPDATE users SET totp_new = ? WHERE id = ?').run(secret, row.id);
+  const brand = encodeURIComponent((await getSettings()).brand.replaceAll(':', ' '));
   res.set('Cache-Control', 'no-store').json({ secret, link: `otpauth://totp/${brand}:${encodeURIComponent(row.email)}?secret=${secret}&issuer=${brand}` });
 }));
 /* It starts only after one right code, so a failed scan cannot lock anyone out. */
-twostep.post('/auth/two-step/on', requireAuth, slow, route((req, res) => {
-  const row = rowOf(req);
+twostep.post('/auth/two-step/on', requireAuth, slow, route(async (req, res) => {
+  const row = await rowOf(req);
   if (row.totp_secret || !row.totp_new) throw new Bad('Start again');
   const step = stepOf(row.totp_new, clean(req.body?.code));
   if (!step) throw new Bad('That code is not right. Check that the clock of your phone is right');
   const codes = Array.from({ length: 8 }, () => newSecret().slice(0, 10));
-  db.prepare("UPDATE users SET totp_secret = totp_new, totp_new = '', totp_step = ? WHERE id = ?").run(step, row.id);
-  db.prepare('DELETE FROM backup_codes WHERE user_id = ?').run(row.id);
-  for (const c of codes) db.prepare('INSERT INTO backup_codes (user_id, hash) VALUES (?, ?)').run(row.id, keyOf(`${row.id}:${c}`));
-  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(row.id, req.auth.token);
+  await db.prepare("UPDATE users SET totp_secret = totp_new, totp_new = '', totp_step = ? WHERE id = ?").run(step, row.id);
+  await db.prepare('DELETE FROM backup_codes WHERE user_id = ?').run(row.id);
+  for (const c of codes) await db.prepare('INSERT INTO backup_codes (user_id, hash) VALUES (?, ?)').run(row.id, keyOf(`${row.id}:${c}`));
+  await db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(row.id, req.auth.token);
   warn(row, 'Two step login was turned on');
-  res.set('Cache-Control', 'no-store').json({ user: sanitizeUser(rowOf(req)), codes: codes.map((c) => `${c.slice(0, 5)}-${c.slice(5)}`) });
+  res.set('Cache-Control', 'no-store').json({ user: sanitizeUser(await rowOf(req)), codes: codes.map((c) => `${c.slice(0, 5)}-${c.slice(5)}`) });
 }));
-twostep.post('/auth/two-step/off', requireAuth, slow, route((req, res) => {
-  const row = rowOf(req);
+twostep.post('/auth/two-step/off', requireAuth, slow, route(async (req, res) => {
+  const row = await rowOf(req);
   if (!row.totp_secret) throw new Bad('Two step login is already off');
   needPassword(req, row);
-  if (!checkCode(row, req.body?.code)) throw new Bad('That code is not right');
-  twoStepOff(row.id);
+  if (!await checkCode(row, req.body?.code)) throw new Bad('That code is not right');
+  await twoStepOff(row.id);
   warn(row, 'Two step login was turned off');
-  res.json({ user: sanitizeUser(rowOf(req)) });
+  res.json({ user: sanitizeUser(await rowOf(req)) });
 }));

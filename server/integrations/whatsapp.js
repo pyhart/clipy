@@ -18,8 +18,8 @@ export function verifyMetaWebhookSignature(rawBody, signatureHeader, appSecret) 
   return crypto.timingSafeEqual(a, b);
 }
 
-export function getWhatsAppConfig(workspaceId) {
-  const row = db.prepare(
+export async function getWhatsAppConfig(workspaceId) {
+  const row = await db.prepare(
     'SELECT enabled, config_json, updated_at FROM integrations WHERE workspace_id = ? AND provider = ?'
   ).get(workspaceId, 'whatsapp');
 
@@ -46,8 +46,8 @@ export function getWhatsAppConfig(workspaceId) {
   };
 }
 
-export function saveWhatsAppConfig(workspaceId, patch) {
-  const current = getWhatsAppConfig(workspaceId);
+export async function saveWhatsAppConfig(workspaceId, patch) {
+  const current = await getWhatsAppConfig(workspaceId);
   const next = {
     mode: patch.mode === 'cloud_api' ? 'cloud_api' : 'baileys',
     notifyOnRenderDone: Boolean(patch.notifyOnRenderDone ?? current.notifyOnRenderDone),
@@ -55,17 +55,17 @@ export function saveWhatsAppConfig(workspaceId, patch) {
   };
   const enabled = patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : (current.enabled ? 1 : 0);
   const now = Date.now();
-  const existing = db.prepare(
+  const existing = await db.prepare(
     'SELECT id FROM integrations WHERE workspace_id = ? AND provider = ?'
   ).get(workspaceId, 'whatsapp');
 
   if (existing) {
-    db.prepare(`
+    await db.prepare(`
       UPDATE integrations SET enabled = ?, config_json = ?, updated_at = ?
       WHERE id = ?
     `).run(enabled, JSON.stringify(next), now, existing.id);
   } else {
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO integrations (id, workspace_id, provider, enabled, config_json, updated_at)
       VALUES (?, ?, 'whatsapp', ?, ?, ?)
     `).run(newId('int'), workspaceId, enabled, JSON.stringify(next), now);

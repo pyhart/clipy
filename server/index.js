@@ -205,59 +205,58 @@ app.get('/api/events', requireAuth, (req, res) => {
 /* ---------------- Auth ---------------- */
 const AVATAR_COLORS = ['#13294b', '#1d3a66', '#1f56b8', '#a8823c', '#2c4a52', '#3d4957'];
 
-app.post('/api/auth/signup', limit('signup', 20, HOUR), (req, res) => {
-  // The first account can always be created, so a new server is never locked out.
-  // It also becomes the admin.
-  const first = !db.prepare('SELECT 1 FROM users LIMIT 1').get();
-  if (!first && !signupsOpen()) {
-    return res.status(403).json({ error: 'Sign ups are closed. Ask the admin for an account.' });
-  }
+app.post('/api/auth/signup', limit('signup', 20, HOUR), async (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 80);
   const email = goodEmail(req.body?.email);
   const password = String(req.body?.password || '');
   const workspaceName = String(req.body?.workspaceName || '').trim().slice(0, 64) || 'My videos';
-
   const accountType = req.body?.accountType === 'creator' ? 'creator' : 'clipper';
 
+  // The first account can always be created, so a new server is never locked out. It also becomes the admin.
+  const someone = await db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  if (someone && !await signupsOpen()) return res.status(403).json({ error: 'Sign ups are closed. Ask the admin for an account.' });
   if (!name) return res.status(400).json({ error: 'Name is required' });
   if (!email) return res.status(400).json({ error: 'Valid email is required' });
   if (password.length < 8) return res.status(400).json({ error: 'Use at least 8 characters for the password' });
 
-  const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-  if (exists) return res.status(409).json({ error: 'An account with this email already exists' });
-
   const userId = newId('usr');
   const now = Date.now();
   const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
-  db.prepare(`
-    INSERT INTO users (id, email, name, password_hash, role, avatar_color, account_type, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(userId, email, name, hashPassword(password), first ? 'admin' : 'user', color, accountType, now, now);
+  const hash = hashPassword(password);
+  // One at a time, so two people who sign up at the same moment cannot both be the first.
+  const made = await db.tx(async () => {
+    if (await db.prepare('SELECT id FROM users WHERE email = ?').get(email)) return null;
+    const first = !await db.prepare('SELECT 1 FROM users LIMIT 1').get();
+    await db.prepare(`
+      INSERT INTO users (id, email, name, password_hash, role, avatar_color, account_type, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(userId, email, name, hash, first ? 'admin' : 'user', color, accountType, now, now);
+    const ws = await createWorkspaceForUser(userId, workspaceName);
+    return { ws, sess: await createSession(userId, ws.id, req.get('user-agent')) };
+  }, true);
+  if (!made) return res.status(409).json({ error: 'An account with this email already exists' });
+  setSessionCookie(res, made.sess.token);
 
-  const ws = createWorkspaceForUser(userId, workspaceName);
-  const sess = createSession(userId, ws.id, req.get('user-agent'));
-  setSessionCookie(res, sess.token);
-
-  const user = sanitizeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
-  sendVerify(user);
+  const user = sanitizeUser(await db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
+  await sendVerify(user);
   res.status(201).json({
     user,
-    token: sess.token,
-    workspaces: getUserWorkspaces(userId),
-    activeWorkspace: ws
+    token: made.sess.token,
+    workspaces: await getUserWorkspaces(userId),
+    activeWorkspace: made.ws
   });
 });
 
 // Ten wrong passwords from one place stop more tries for 15 minutes. So do 60 for one account from anywhere.
 const QUARTER = 15 * 60000;
-app.post('/api/auth/login', limit('login', 100, QUARTER), (req, res) => {
+app.post('/api/auth/login', limit('login', 100, QUARTER), async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
   }
 
-  const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  const row = await db.prepare('SELECT * FROM users WHERE email = ?').get(email);
   const here = `miss|${email}|${ipOf(req)}`;
   const anywhere = `miss|${email}`;
   if (tries(here) >= 10 || tries(anywhere) >= 60) return tooMany(res, QUARTER / 1000);
@@ -272,32 +271,32 @@ app.post('/api/auth/login', limit('login', 100, QUARTER), (req, res) => {
   if (row.totp_secret) {
     if (!req.body?.code) return res.json({ needCode: true });
     if (tries(`code|${row.id}`) >= 10) return tooMany(res, QUARTER / 1000);
-    if (!checkCode(row, req.body.code)) return res.status(401).json({ error: 'That code is not right or was already used' });
+    if (!await checkCode(row, req.body.code)) return res.status(401).json({ error: 'That code is not right or was already used' });
   }
   forget(here);
 
-  const workspaces = getUserWorkspaces(row.id);
-  const activeWorkspace = workspaces[0] || createWorkspaceForUser(row.id, 'My videos');
-  const sess = createSession(row.id, activeWorkspace.id, req.get('user-agent'));
+  const workspaces = await getUserWorkspaces(row.id);
+  const activeWorkspace = workspaces[0] || await createWorkspaceForUser(row.id, 'My videos');
+  const sess = await createSession(row.id, activeWorkspace.id, req.get('user-agent'));
   setSessionCookie(res, sess.token);
 
   res.json({
     user: sanitizeUser(row),
     token: sess.token,
-    workspaces: getUserWorkspaces(row.id),
+    workspaces: await getUserWorkspaces(row.id),
     activeWorkspace
   });
 });
 
-app.post('/api/auth/logout', (req, res) => {
+app.post('/api/auth/logout', async (req, res) => {
   const token = extractToken(req);
-  deleteSession(token);
+  await deleteSession(token);
   clearSessionCookie(res);
   res.json({ ok: true });
 });
 
-app.get('/api/auth/me', (req, res) => {
-  const ctx = getAuthContext(req);
+app.get('/api/auth/me', async (req, res) => {
+  const ctx = await getAuthContext(req);
   if (!ctx) return res.status(401).json({ error: 'Not signed in' });
   res.json({
     user: ctx.user,
@@ -306,7 +305,7 @@ app.get('/api/auth/me', (req, res) => {
   });
 });
 
-app.patch('/api/auth/profile', requireAuth, (req, res) => {
+app.patch('/api/auth/profile', requireAuth, async (req, res) => {
   const name = req.body?.name !== undefined ? String(req.body.name).trim().slice(0, 80) : req.auth.user.name;
   const aspect = ['original', '9:16', '1:1', '4:5', '16:9'].includes(req.body?.defaultAspect)
     ? req.body.defaultAspect
@@ -325,31 +324,33 @@ app.patch('/api/auth/profile', requireAuth, (req, res) => {
 
   if (!name) return res.status(400).json({ error: 'Name cannot be empty' });
   const now = Date.now();
-  db.prepare(`
+  await db.prepare(`
     UPDATE users
     SET name = ?, default_aspect = ?, default_quality = ?, default_format = ?, account_type = ?, payout_note = ?, email_notices = ?, updated_at = ?
     WHERE id = ?
   `).run(name, aspect, quality, format, accountType, payoutNote, emailNotices ? 1 : 0, now, req.auth.user.id);
   if (payoutNote !== req.auth.user.payoutNote && req.auth.user.payoutNote) warn(req.auth.user, 'Your payment details were changed');
 
-  const user = sanitizeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.auth.user.id));
+  const user = sanitizeUser(await db.prepare('SELECT * FROM users WHERE id = ?').get(req.auth.user.id));
   res.json({ user });
 });
 
-app.post('/api/auth/password', requireAuth, limit('password', 20, HOUR), (req, res) => {
+app.post('/api/auth/password', requireAuth, limit('password', 20, HOUR), async (req, res) => {
   const currentPassword = String(req.body?.currentPassword || '');
   const newPassword = String(req.body?.newPassword || '');
   if (newPassword.length < 8) {
     return res.status(400).json({ error: 'Use at least 8 characters for the new password' });
   }
-  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.auth.user.id);
+  const row = await db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.auth.user.id);
   if (!row || !verifyPassword(currentPassword, row.password_hash)) {
     return res.status(400).json({ error: 'Current password is incorrect' });
   }
-  db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
-    .run(hashPassword(newPassword), Date.now(), req.auth.user.id);
-  // Whoever knew the old password is logged out everywhere else.
-  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(req.auth.user.id, req.auth.token);
+  const hash = hashPassword(newPassword);
+  await db.tx(async () => {
+    await db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, Date.now(), req.auth.user.id);
+    // Whoever knew the old password is logged out everywhere else.
+    await db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(req.auth.user.id, req.auth.token);
+  });
   warn(req.auth.user, 'Your password was changed');
   res.json({ ok: true });
 });
@@ -368,46 +369,46 @@ app.get('/api/workspaces', requireAuth, (req, res) => {
   });
 });
 
-app.post('/api/workspaces', requireAuth, (req, res) => {
+app.post('/api/workspaces', requireAuth, async (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 64);
   if (!name) return res.status(400).json({ error: 'Workspace name is required' });
-  const ws = createWorkspaceForUser(req.auth.user.id, name);
-  db.prepare('UPDATE sessions SET active_workspace_id = ? WHERE token = ?')
+  const ws = await createWorkspaceForUser(req.auth.user.id, name);
+  await db.prepare('UPDATE sessions SET active_workspace_id = ? WHERE token = ?')
     .run(ws.id, req.auth.token);
   res.status(201).json({
     workspace: ws,
-    workspaces: getUserWorkspaces(req.auth.user.id),
+    workspaces: await getUserWorkspaces(req.auth.user.id),
     activeWorkspace: ws
   });
 });
 
-app.post('/api/workspaces/switch', requireAuth, (req, res) => {
+app.post('/api/workspaces/switch', requireAuth, async (req, res) => {
   const workspaceId = String(req.body?.workspaceId || '');
-  if (!userHasWorkspace(req.auth.user.id, workspaceId)) {
+  if (!await userHasWorkspace(req.auth.user.id, workspaceId)) {
     return res.status(404).json({ error: 'Workspace not found' });
   }
-  db.prepare('UPDATE sessions SET active_workspace_id = ? WHERE token = ?')
+  await db.prepare('UPDATE sessions SET active_workspace_id = ? WHERE token = ?')
     .run(workspaceId, req.auth.token);
-  const workspaces = getUserWorkspaces(req.auth.user.id);
+  const workspaces = await getUserWorkspaces(req.auth.user.id);
   const activeWorkspace = workspaces.find((w) => w.id === workspaceId);
   res.json({ workspaces, activeWorkspace });
 });
 
-app.patch('/api/workspaces/:id', requireAuth, (req, res) => {
+app.patch('/api/workspaces/:id', requireAuth, async (req, res) => {
   const wsId = req.params.id;
-  if (!userHasWorkspace(req.auth.user.id, wsId)) {
+  if (!await userHasWorkspace(req.auth.user.id, wsId)) {
     return res.status(404).json({ error: 'Workspace not found' });
   }
   const name = String(req.body?.name || '').trim().slice(0, 64);
   if (!name) return res.status(400).json({ error: 'Workspace name is required' });
-  db.prepare('UPDATE workspaces SET name = ?, slug = ?, updated_at = ? WHERE id = ?')
+  await db.prepare('UPDATE workspaces SET name = ?, slug = ?, updated_at = ? WHERE id = ?')
     .run(name, slugify(name), Date.now(), wsId);
-  res.json({ workspaces: getUserWorkspaces(req.auth.user.id) });
+  res.json({ workspaces: await getUserWorkspaces(req.auth.user.id) });
 });
 
-app.delete('/api/workspaces/:id', requireAuth, (req, res) => {
+app.delete('/api/workspaces/:id', requireAuth, async (req, res) => {
   const wsId = req.params.id;
-  if (!userHasWorkspace(req.auth.user.id, wsId)) {
+  if (!await userHasWorkspace(req.auth.user.id, wsId)) {
     return res.status(404).json({ error: 'Workspace not found' });
   }
   if (req.auth.workspaces.length <= 1) {
@@ -415,22 +416,22 @@ app.delete('/api/workspaces/:id', requireAuth, (req, res) => {
   }
 
   // Delete associated files on disk
-  const sources = db.prepare('SELECT stored_name, thumb_name FROM sources WHERE workspace_id = ?').all(wsId);
+  const sources = await db.prepare('SELECT stored_name, thumb_name FROM sources WHERE workspace_id = ?').all(wsId);
   for (const s of sources) {
     if (s.stored_name) try { fs.unlinkSync(path.join(UPLOADS_DIR, s.stored_name)); } catch {}
     if (s.thumb_name) try { fs.unlinkSync(path.join(THUMBS_DIR, s.thumb_name)); } catch {}
   }
-  const clips = db.prepare('SELECT output_name, thumb_name FROM clips WHERE workspace_id = ?').all(wsId);
+  const clips = await db.prepare('SELECT output_name, thumb_name FROM clips WHERE workspace_id = ?').all(wsId);
   for (const c of clips) {
     if (c.output_name) try { fs.unlinkSync(path.join(CLIPS_DIR, c.output_name)); } catch {}
     if (c.thumb_name) try { fs.unlinkSync(path.join(THUMBS_DIR, c.thumb_name)); } catch {}
   }
 
-  db.prepare('DELETE FROM workspaces WHERE id = ?').run(wsId);
-  const workspaces = getUserWorkspaces(req.auth.user.id);
+  await db.prepare('DELETE FROM workspaces WHERE id = ?').run(wsId);
+  const workspaces = await getUserWorkspaces(req.auth.user.id);
   const activeWorkspace = workspaces[0] || null;
   if (activeWorkspace) {
-    db.prepare('UPDATE sessions SET active_workspace_id = ? WHERE token = ?')
+    await db.prepare('UPDATE sessions SET active_workspace_id = ? WHERE token = ?')
       .run(activeWorkspace.id, req.auth.token);
   }
   res.json({ workspaces, activeWorkspace });
@@ -440,31 +441,31 @@ app.delete('/api/workspaces/:id', requireAuth, (req, res) => {
 app.get('/api/dashboard', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
   const stats = {
-    sourceCount: db.prepare('SELECT COUNT(*) AS n FROM sources WHERE workspace_id = ?').get(wsId).n,
-    clipCount: db.prepare('SELECT COUNT(*) AS n FROM clips WHERE workspace_id = ?').get(wsId).n,
-    doneCount: db.prepare("SELECT COUNT(*) AS n FROM clips WHERE workspace_id = ? AND status = 'done'").get(wsId).n,
-    renderingCount: db.prepare("SELECT COUNT(*) AS n FROM clips WHERE workspace_id = ? AND status IN ('queued', 'rendering')").get(wsId).n,
-    failedCount: db.prepare("SELECT COUNT(*) AS n FROM clips WHERE workspace_id = ? AND status = 'failed'").get(wsId).n,
-    totalExportBytes: db.prepare('SELECT COALESCE(SUM(output_size), 0) AS n FROM clips WHERE workspace_id = ?').get(wsId).n,
-    totalClipSeconds: db.prepare("SELECT COALESCE(SUM(duration), 0) AS n FROM clips WHERE workspace_id = ? AND status = 'done'").get(wsId).n
+    sourceCount: (await db.prepare('SELECT COUNT(*) AS n FROM sources WHERE workspace_id = ?').get(wsId)).n,
+    clipCount: (await db.prepare('SELECT COUNT(*) AS n FROM clips WHERE workspace_id = ?').get(wsId)).n,
+    doneCount: (await db.prepare("SELECT COUNT(*) AS n FROM clips WHERE workspace_id = ? AND status = 'done'").get(wsId)).n,
+    renderingCount: (await db.prepare("SELECT COUNT(*) AS n FROM clips WHERE workspace_id = ? AND status IN ('queued', 'rendering')").get(wsId)).n,
+    failedCount: (await db.prepare("SELECT COUNT(*) AS n FROM clips WHERE workspace_id = ? AND status = 'failed'").get(wsId)).n,
+    totalExportBytes: (await db.prepare('SELECT COALESCE(SUM(output_size), 0) AS n FROM clips WHERE workspace_id = ?').get(wsId)).n,
+    totalClipSeconds: (await db.prepare("SELECT COALESCE(SUM(duration), 0) AS n FROM clips WHERE workspace_id = ? AND status = 'done'").get(wsId)).n
   };
 
-  const recentSources = db.prepare(`
+  const recentSources = (await db.prepare(`
     SELECT s.*, (SELECT COUNT(*) FROM clips c WHERE c.source_id = s.id) AS clip_count
     FROM sources s
     WHERE s.workspace_id = ?
     ORDER BY s.created_at DESC
     LIMIT 6
-  `).all(wsId).map(formatSource);
+  `).all(wsId)).map(formatSource);
 
-  const recentClips = db.prepare(`
+  const recentClips = (await db.prepare(`
     SELECT c.*, s.title AS source_title
     FROM clips c
     LEFT JOIN sources s ON s.id = c.source_id
     WHERE c.workspace_id = ?
     ORDER BY c.updated_at DESC
     LIMIT 8
-  `).all(wsId).map(formatClip);
+  `).all(wsId)).map(formatClip);
 
   const tools = await detectFfmpeg();
   res.json({
@@ -477,9 +478,9 @@ app.get('/api/dashboard', requireAuth, async (req, res) => {
 });
 
 /* ---------------- Sources ---------------- */
-app.get('/api/sources', requireAuth, (req, res) => {
+app.get('/api/sources', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
-  const rows = db.prepare(`
+  const rows = await db.prepare(`
     SELECT s.*, (SELECT COUNT(*) FROM clips c WHERE c.source_id = s.id) AS clip_count
     FROM sources s
     WHERE s.workspace_id = ?
@@ -504,7 +505,7 @@ app.post('/api/sources/upload', requireAuth, roomFor, upload.single('video'), as
   const title = String(req.body?.title || fallbackTitle).trim().slice(0, 120) || 'Untitled video';
   const now = Date.now();
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO sources (
       id, workspace_id, user_id, title, original_name, stored_name, mime_type,
       file_size, duration, width, height, fps, codec, has_audio, thumb_name, origin_type, created_at
@@ -528,7 +529,7 @@ app.post('/api/sources/upload', requireAuth, roomFor, upload.single('video'), as
     now
   );
 
-  const row = db.prepare(`
+  const row = await db.prepare(`
     SELECT s.*, 0 AS clip_count FROM sources s WHERE s.id = ?
   `).get(sourceId);
   const source = formatSource(row);
@@ -551,7 +552,7 @@ app.post('/api/sources/sample', requireAuth, async (req, res) => {
     const thumbOk = await extractThumbnail(filePath, path.join(THUMBS_DIR, thumbName), 2);
     const now = Date.now();
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO sources (
         id, workspace_id, user_id, title, original_name, stored_name, mime_type,
         file_size, duration, width, height, fps, codec, has_audio, thumb_name, origin_type, created_at
@@ -574,7 +575,7 @@ app.post('/api/sources/sample', requireAuth, async (req, res) => {
       now
     );
 
-    const row = db.prepare('SELECT s.*, 0 AS clip_count FROM sources s WHERE s.id = ?').get(sourceId);
+    const row = await db.prepare('SELECT s.*, 0 AS clip_count FROM sources s WHERE s.id = ?').get(sourceId);
     const source = formatSource(row);
     broadcast('source:created', source, { workspaceId: wsId });
     res.status(201).json({ source });
@@ -584,8 +585,8 @@ app.post('/api/sources/sample', requireAuth, async (req, res) => {
   }
 });
 
-app.get('/api/sources/:id', requireAuth, (req, res) => {
-  const row = db.prepare(`
+app.get('/api/sources/:id', requireAuth, async (req, res) => {
+  const row = await db.prepare(`
     SELECT s.*, (SELECT COUNT(*) FROM clips c WHERE c.source_id = s.id) AS clip_count
     FROM sources s
     WHERE s.id = ? AND s.workspace_id = ?
@@ -594,12 +595,12 @@ app.get('/api/sources/:id', requireAuth, (req, res) => {
   res.json({ source: formatSource(row) });
 });
 
-app.delete('/api/sources/:id', requireAuth, (req, res) => {
+app.delete('/api/sources/:id', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
-  const source = db.prepare('SELECT * FROM sources WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
+  const source = await db.prepare('SELECT * FROM sources WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
   if (!source) return res.status(404).json({ error: 'Source not found' });
 
-  const clips = db.prepare('SELECT output_name, thumb_name FROM clips WHERE source_id = ?').all(source.id);
+  const clips = await db.prepare('SELECT output_name, thumb_name FROM clips WHERE source_id = ?').all(source.id);
   for (const c of clips) {
     if (c.output_name) try { fs.unlinkSync(path.join(CLIPS_DIR, c.output_name)); } catch {}
     if (c.thumb_name) try { fs.unlinkSync(path.join(THUMBS_DIR, c.thumb_name)); } catch {}
@@ -607,22 +608,22 @@ app.delete('/api/sources/:id', requireAuth, (req, res) => {
   if (source.stored_name) try { fs.unlinkSync(path.join(UPLOADS_DIR, source.stored_name)); } catch {}
   if (source.thumb_name) try { fs.unlinkSync(path.join(THUMBS_DIR, source.thumb_name)); } catch {}
 
-  db.prepare('DELETE FROM sources WHERE id = ?').run(source.id);
+  await db.prepare('DELETE FROM sources WHERE id = ?').run(source.id);
   res.json({ ok: true });
 });
 
 /* ---------------- Media Streaming ---------------- */
-app.get('/api/media/sources/:id', requireAuth, (req, res) => {
-  const row = db.prepare('SELECT stored_name, mime_type, workspace_id FROM sources WHERE id = ?').get(req.params.id);
-  if (!row || !userHasWorkspace(req.auth.user.id, row.workspace_id)) {
+app.get('/api/media/sources/:id', requireAuth, async (req, res) => {
+  const row = await db.prepare('SELECT stored_name, mime_type, workspace_id FROM sources WHERE id = ?').get(req.params.id);
+  if (!row || !await userHasWorkspace(req.auth.user.id, row.workspace_id)) {
     return res.status(404).json({ error: 'Source not found' });
   }
   streamMediaFile(req, res, path.join(UPLOADS_DIR, row.stored_name), row.mime_type || 'video/mp4');
 });
 
-app.get('/api/media/clips/:id', requireAuth, (req, res) => {
-  const row = db.prepare('SELECT output_name, output_format, workspace_id FROM clips WHERE id = ?').get(req.params.id);
-  if (!row || !row.output_name || !userHasWorkspace(req.auth.user.id, row.workspace_id)) {
+app.get('/api/media/clips/:id', requireAuth, async (req, res) => {
+  const row = await db.prepare('SELECT output_name, output_format, workspace_id FROM clips WHERE id = ?').get(req.params.id);
+  if (!row || !row.output_name || !await userHasWorkspace(req.auth.user.id, row.workspace_id)) {
     return res.status(404).json({ error: 'Clip output not found' });
   }
   const mime = row.output_format === 'webm' ? 'video/webm' : row.output_format === 'gif' ? 'image/gif' : 'video/mp4';
@@ -639,7 +640,7 @@ app.get('/api/media/thumbs/:name', (req, res) => {
 });
 
 /* ---------------- Clips ---------------- */
-app.get('/api/clips', requireAuth, (req, res) => {
+app.get('/api/clips', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
   const status = String(req.query.status || '').trim();
   const sourceId = String(req.query.sourceId || '').trim();
@@ -663,8 +664,8 @@ app.get('/api/clips', requireAuth, (req, res) => {
     params.push(sourceId);
   }
   if (q) {
-    sql += ' AND (LOWER(c.title) LIKE ? OR LOWER(COALESCE(s.title, \'\')) LIKE ? OR LOWER(COALESCE(c.notes, \'\')) LIKE ?)';
-    const like = `%${q}%`;
+    sql += ' AND (LOWER(c.title) LIKE ? ESCAPE \'!\' OR LOWER(COALESCE(s.title, \'\')) LIKE ? ESCAPE \'!\' OR LOWER(COALESCE(c.notes, \'\')) LIKE ? ESCAPE \'!\')';
+    const like = `%${q.replace(/[!%_]/g, '!$&')}%`;
     params.push(like, like, like);
   }
 
@@ -686,14 +687,14 @@ app.get('/api/clips', requireAuth, (req, res) => {
       break;
   }
 
-  const rows = db.prepare(sql).all(...params);
+  const rows = await db.prepare(sql).all(...params);
   res.json({ clips: rows.map(formatClip) });
 });
 
-app.post('/api/clips', requireAuth, (req, res) => {
+app.post('/api/clips', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
   const sourceId = String(req.body?.sourceId || '');
-  const source = db.prepare('SELECT * FROM sources WHERE id = ? AND workspace_id = ?').get(sourceId, wsId);
+  const source = await db.prepare('SELECT * FROM sources WHERE id = ? AND workspace_id = ?').get(sourceId, wsId);
   if (!source) return res.status(404).json({ error: 'Source video not found' });
 
   const startTime = Math.max(0, Number(req.body?.startTime) || 0);
@@ -721,7 +722,7 @@ app.post('/api/clips', requireAuth, (req, res) => {
 
   const clipId = newId('clip');
   const now = Date.now();
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO clips (
       id, workspace_id, source_id, user_id, title, start_time, end_time, duration,
       aspect_ratio, output_format, quality, speed, mute_audio, fade_in, fade_out,
@@ -751,10 +752,10 @@ app.post('/api/clips', requireAuth, (req, res) => {
   );
 
   if (req.body?.renderNow) {
-    enqueueRenderJob(clipId);
+    await enqueueRenderJob(clipId);
   }
 
-  const row = db.prepare(`
+  const row = await db.prepare(`
     SELECT c.*, s.title AS source_title FROM clips c
     LEFT JOIN sources s ON s.id = c.source_id
     WHERE c.id = ?
@@ -762,8 +763,8 @@ app.post('/api/clips', requireAuth, (req, res) => {
   res.status(201).json({ clip: formatClip(row) });
 });
 
-app.get('/api/clips/:id', requireAuth, (req, res) => {
-  const row = db.prepare(`
+app.get('/api/clips/:id', requireAuth, async (req, res) => {
+  const row = await db.prepare(`
     SELECT c.*, s.title AS source_title FROM clips c
     LEFT JOIN sources s ON s.id = c.source_id
     WHERE c.id = ? AND c.workspace_id = ?
@@ -772,9 +773,9 @@ app.get('/api/clips/:id', requireAuth, (req, res) => {
   res.json({ clip: formatClip(row) });
 });
 
-app.patch('/api/clips/:id', requireAuth, (req, res) => {
+app.patch('/api/clips/:id', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
-  const existing = db.prepare('SELECT * FROM clips WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
+  const existing = await db.prepare('SELECT * FROM clips WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
   if (!existing) return res.status(404).json({ error: 'Clip not found' });
 
   const title = req.body?.title !== undefined ? String(req.body.title).trim().slice(0, 120) : existing.title;
@@ -799,7 +800,7 @@ app.patch('/api/clips/:id', requireAuth, (req, res) => {
     ? JSON.stringify(req.body.tags.map((t) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 10))
     : existing.tags_json;
 
-  db.prepare(`
+  await db.prepare(`
     UPDATE clips
     SET title = ?, start_time = ?, end_time = ?, duration = ?, aspect_ratio = ?,
         output_format = ?, quality = ?, speed = ?, mute_audio = ?, fade_in = ?,
@@ -808,10 +809,10 @@ app.patch('/api/clips/:id', requireAuth, (req, res) => {
   `).run(title, startTime, endTime, duration, aspectRatio, outputFormat, quality, speed, muteAudio, fadeIn, fadeOut, notes, tagsJson, Date.now(), existing.id);
 
   if (req.body?.renderNow) {
-    enqueueRenderJob(existing.id);
+    await enqueueRenderJob(existing.id);
   }
 
-  const row = db.prepare(`
+  const row = await db.prepare(`
     SELECT c.*, s.title AS source_title FROM clips c
     LEFT JOIN sources s ON s.id = c.source_id
     WHERE c.id = ?
@@ -819,62 +820,62 @@ app.patch('/api/clips/:id', requireAuth, (req, res) => {
   res.json({ clip: formatClip(row) });
 });
 
-app.post('/api/clips/:id/render', requireAuth, (req, res) => {
+app.post('/api/clips/:id/render', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
-  const existing = db.prepare('SELECT id FROM clips WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
+  const existing = await db.prepare('SELECT id FROM clips WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
   if (!existing) return res.status(404).json({ error: 'Clip not found' });
-  const job = enqueueRenderJob(existing.id);
+  const job = await enqueueRenderJob(existing.id);
   res.status(202).json(job);
 });
 
-app.delete('/api/clips/:id', requireAuth, (req, res) => {
+app.delete('/api/clips/:id', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
-  const existing = db.prepare('SELECT id, output_name, thumb_name FROM clips WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
+  const existing = await db.prepare('SELECT id, output_name, thumb_name FROM clips WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
   if (!existing) return res.status(404).json({ error: 'Clip not found' });
   if (existing.output_name) try { fs.unlinkSync(path.join(CLIPS_DIR, existing.output_name)); } catch {}
   if (existing.thumb_name && existing.thumb_name.startsWith('clip_')) {
     try { fs.unlinkSync(path.join(THUMBS_DIR, existing.thumb_name)); } catch {}
   }
-  db.prepare('DELETE FROM clips WHERE id = ?').run(existing.id);
+  await db.prepare('DELETE FROM clips WHERE id = ?').run(existing.id);
   res.json({ ok: true });
 });
 
 /* ---------------- Bulk Actions ---------------- */
-app.post('/api/clips/bulk-render', requireAuth, (req, res) => {
+app.post('/api/clips/bulk-render', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
   if (!ids.length) return res.status(400).json({ error: 'No clips selected' });
 
   const jobs = [];
   for (const id of ids) {
-    const row = db.prepare('SELECT id FROM clips WHERE id = ? AND workspace_id = ?').get(id, wsId);
-    if (row) jobs.push(enqueueRenderJob(row.id));
+    const row = await db.prepare('SELECT id FROM clips WHERE id = ? AND workspace_id = ?').get(id, wsId);
+    if (row) jobs.push(await enqueueRenderJob(row.id));
   }
   res.status(202).json({ queued: jobs.length, jobs });
 });
 
-app.post('/api/clips/bulk-delete', requireAuth, (req, res) => {
+app.post('/api/clips/bulk-delete', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
   if (!ids.length) return res.status(400).json({ error: 'No clips selected' });
 
   let deleted = 0;
   for (const id of ids) {
-    const row = db.prepare('SELECT id, output_name, thumb_name FROM clips WHERE id = ? AND workspace_id = ?').get(id, wsId);
+    const row = await db.prepare('SELECT id, output_name, thumb_name FROM clips WHERE id = ? AND workspace_id = ?').get(id, wsId);
     if (!row) continue;
     if (row.output_name) try { fs.unlinkSync(path.join(CLIPS_DIR, row.output_name)); } catch {}
     if (row.thumb_name && row.thumb_name.startsWith('clip_')) {
       try { fs.unlinkSync(path.join(THUMBS_DIR, row.thumb_name)); } catch {}
     }
-    db.prepare('DELETE FROM clips WHERE id = ?').run(row.id);
+    await db.prepare('DELETE FROM clips WHERE id = ?').run(row.id);
     deleted += 1;
   }
   res.json({ deleted });
 });
 
-app.get('/api/clips/:id/download', requireAuth, (req, res) => {
+app.get('/api/clips/:id/download', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
-  const row = db.prepare('SELECT title, output_name, output_format FROM clips WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
+  const row = await db.prepare('SELECT title, output_name, output_format FROM clips WHERE id = ? AND workspace_id = ?').get(req.params.id, wsId);
   if (!row || !row.output_name) return res.status(404).json({ error: 'Rendered clip not available' });
   const filePath = path.join(CLIPS_DIR, row.output_name);
   if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Clip file missing from disk' });
@@ -882,7 +883,7 @@ app.get('/api/clips/:id/download', requireAuth, (req, res) => {
   res.download(filePath, filename);
 });
 
-app.post('/api/clips/bulk-download', requireAuth, (req, res) => {
+app.post('/api/clips/bulk-download', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
   if (!ids.length) return res.status(400).json({ error: 'No clips selected' });
@@ -890,7 +891,7 @@ app.post('/api/clips/bulk-download', requireAuth, (req, res) => {
   const files = [];
   const usedNames = new Set();
   for (const id of ids) {
-    const row = db.prepare(
+    const row = await db.prepare(
       "SELECT id, title, output_name, output_format FROM clips WHERE id = ? AND workspace_id = ? AND status = 'done'"
     ).get(id, wsId);
     if (!row || !row.output_name) continue;
@@ -928,9 +929,9 @@ app.post('/api/clips/bulk-download', requireAuth, (req, res) => {
 });
 
 /* ---------------- Render Jobs History ---------------- */
-app.get('/api/jobs', requireAuth, (req, res) => {
+app.get('/api/jobs', requireAuth, async (req, res) => {
   const wsId = req.auth.activeWorkspace.id;
-  const rows = db.prepare(`
+  const rows = await db.prepare(`
     SELECT j.*, c.title AS clip_title
     FROM render_jobs j
     LEFT JOIN clips c ON c.id = j.clip_id
@@ -942,12 +943,12 @@ app.get('/api/jobs', requireAuth, (req, res) => {
 });
 
 /* ---------------- Integrations ---------------- */
-app.get('/api/integrations/whatsapp', requireAuth, (req, res) => {
-  res.json({ integration: getWhatsAppConfig(req.auth.activeWorkspace.id) });
+app.get('/api/integrations/whatsapp', requireAuth, async (req, res) => {
+  res.json({ integration: await getWhatsAppConfig(req.auth.activeWorkspace.id) });
 });
 
-app.put('/api/integrations/whatsapp', requireAuth, (req, res) => {
-  const integration = saveWhatsAppConfig(req.auth.activeWorkspace.id, req.body || {});
+app.put('/api/integrations/whatsapp', requireAuth, async (req, res) => {
+  const integration = await saveWhatsAppConfig(req.auth.activeWorkspace.id, req.body || {});
   res.json({ integration });
 });
 
@@ -958,6 +959,8 @@ app.use((err, _req, res, _next) => {
   }
   if (err) {
     // Only messages written for people are shown. Anything else stays in the server log.
+    // Two people sent the same email or link at the same moment. The database keeps only the first.
+    if (err.code === '23505' || [1555, 2067].includes(err.errcode)) return res.status(409).json({ error: 'That is already in use' });
     if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.type ? 'The request could not be read' : err.message });
     console.error(err);
     return res.status(500).json({ error: 'Something went wrong. Try again.' });
@@ -968,9 +971,9 @@ app.use((err, _req, res, _next) => {
 if (fs.existsSync(DIST_DIR)) {
   const page = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
   app.use(express.static(DIST_DIR, { index: false }));
-  app.use((req, res, next) => {
+  app.use(async (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
-    res.set('Cache-Control', 'no-cache').type('html').send(dress(page, PUBLIC_URL));
+    res.set('Cache-Control', 'no-cache').type('html').send(await dress(page, PUBLIC_URL));
   });
 }
 
@@ -989,15 +992,17 @@ const server = app.listen(CONFIG.port, CONFIG.host, async (err) => {
     console.error(err.code === 'EADDRINUSE' ? `Port ${CONFIG.port} is already used. Stop the other program first, or set PORT.` : err.message);
     process.exit(1);
   }
-  housekeeping();
-  setInterval(housekeeping, HOUR).unref();
+  const clean = () => housekeeping().catch((e) => console.error('Clean up did not finish:', e.message));
+  setInterval(clean, HOUR).unref();
   const tools = await detectFfmpeg();
-  const resumed = resumeInterruptedJobs();
+  const resumed = await resumeInterruptedJobs().catch((e) => { console.error('Clips were not started again:', e.message); return 0; });
   if (resumed) console.log(`Resumed ${resumed} interrupted render(s)`);
   const lan = getLanIp();
   console.log(`Clipy API running at http://localhost:${CONFIG.port}`);
   if (lan) console.log(`LAN URL: http://${lan}:${CONFIG.port}`);
+  console.log(`Database: ${db.kind === 'postgres' ? `Postgres at ${db.where}` : db.where}`);
   console.log(`FFmpeg: ${tools.ffmpeg ? 'available' : 'not found'} | FFprobe: ${tools.ffprobe ? 'available' : 'not found'}`);
+  await clean();
 });
 // Slow senders cannot hold connections open. Large uploads may take up to two hours.
 server.headersTimeout = 20000;
