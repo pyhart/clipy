@@ -4,25 +4,28 @@ Clipy connects content creators with people who clip videos.
 
 - **Creators** post a campaign with their videos, their rules, what they pay for 1,000 views and a budget.
 - **Clippers** cut short clips, post them on their own pages, send in the link and get paid for the views.
+- **Clipy** collects the budget from the creator, keeps its fee and pays the clippers. The admin runs all of it from the admin panel.
 
 ## Guides
 
 | Guide | For |
 | --- | --- |
 | [User guide](docs/USER_GUIDE.md) | Creators and clippers. Every dashboard screen explained |
-| [Admin and developer guide](docs/ADMIN_GUIDE.md) | Admin commands, settings, code layout, rules and API |
+| [Admin and developer guide](docs/ADMIN_GUIDE.md) | Admin panel, payments, settings, code layout, rules and API |
 | [Deployment](docs/DEPLOYMENT.md) | Docker, your own server, or Cloudflare Pages |
 
 ## What is inside
 
 - Public site with pages for creators, clippers, apps, free tools, blog, help and pricing
-- Separate dashboards for creators and clippers
+- Separate dashboards for creators, clippers and admins, in the same style as the site
+- Admin panel for money, fee, campaigns, people, top bar, pop-up, notifications, and the site's text, links, pictures and videos
+- Online payments with Stripe, PayPal and Razorpay, plus your own bank details or payment links
 - Campaigns with a hard budget, a limit per clip and a fewest views rule
-- Clip review, earnings and payment status
+- Clip review, earnings, payouts and notifications
 - Free clip editor in the browser
 - AI connection (MCP) and an API
 
-Creators pay clippers directly and type in the views themselves. Card payments, automatic view counts and emails are not built. The full list is in the [admin guide](docs/ADMIN_GUIDE.md#what-is-not-built).
+The admin sends payouts by hand, and creators type in the views. Automatic payouts, automatic view counts and emails are not built. The full list is in the [admin guide](docs/ADMIN_GUIDE.md#what-is-not-built).
 
 ## Run it on your computer
 
@@ -48,7 +51,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. To see both sides, make one creator account and one clipper account with different emails.
+Open http://localhost:5173 and sign up. **The first account becomes the admin.** Then make one creator account and one clipper account with other emails to see every side.
 
 Android with Termux:
 

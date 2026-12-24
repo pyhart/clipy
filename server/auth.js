@@ -93,7 +93,7 @@ export function getAuthContext(req) {
   }
 
   const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(sess.user_id);
-  if (!userRow) return null;
+  if (!userRow || userRow.suspended) return null;
 
   const workspaces = getUserWorkspaces(userRow.id);
   const requestedWs = req.headers['x-workspace-id'] || req.query?.workspaceId || sess.active_workspace_id;

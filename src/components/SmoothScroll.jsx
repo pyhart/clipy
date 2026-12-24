@@ -17,7 +17,7 @@ export function SmoothScrollProvider({ children }) {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     if (!window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) return undefined;
-    const instance = new Lenis({ lerp: 0.08, smoothWheel: true, autoRaf: true });
+    const instance = new Lenis({ lerp: 0.08, smoothWheel: true, autoRaf: true, anchors: { offset: -150 } });
     setLenis(instance);
     return () => {
       instance.destroy();

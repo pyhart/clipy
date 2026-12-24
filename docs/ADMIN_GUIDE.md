@@ -1,6 +1,72 @@
 # Admin and developer guide
 
-There is no admin screen in the browser. The person who runs the server uses the commands below.
+## The admin panel
+
+The first account made on the site is the admin. Sign up yourself before you share the address. To make someone else an admin, open **People**, or run `npm run admin -- make-admin <email>`.
+
+| Screen | What you do there |
+| --- | --- |
+| Home | Money you hold, what you owe, your fees, a list of things to do, money by week and what admins did |
+| Money | Confirm payments, send payouts, send back unused budgets, see the full history |
+| All campaigns | Every campaign. Open one to edit, pause, end it or review its clips |
+| People | Find accounts, make or remove admins, block people, make a new password |
+| Announcements | The top bar, the pop-up and notifications |
+| Edit site | Click any text, link, picture or video on the site and change it |
+| Admin settings | Your fee, limits, ways to pay, site name, logo, support email and sign ups |
+
+An admin can also do everything a creator or a clipper can do.
+
+## How the money moves
+
+1. A creator posts a campaign. It stays closed.
+2. The creator pays you. Online payments are confirmed by the payment company and the campaign opens by itself. For a bank transfer, open **Money**, compare the code and the amount, then press **Money arrived**.
+3. Your fee comes off. The rest is the budget for clippers.
+4. Clippers earn from approved clips. When they reach the smallest payout they press **Get paid**.
+5. You send the money with your bank or PayPal, then press **I sent it** in **Money** and write the reference.
+6. When a campaign ends, the budget nobody earned shows under **Unused budgets to send back**.
+
+The fee starts at 0%. Change it in **Admin settings**. A payment keeps the fee that was set when it was started.
+
+## Online payments
+
+You can switch on any of these. Creators see a button for each one that is ready. All prices are in US dollars, and the buyer's bank changes other currencies.
+
+| Company | Good for | Lines in `.env` |
+| --- | --- | --- |
+| [Stripe](https://dashboard.stripe.com/apikeys) | Cards from most countries, Apple Pay, Google Pay | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
+| [PayPal](https://developer.paypal.com/dashboard) | PayPal balance and cards | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE` |
+| [Razorpay](https://dashboard.razorpay.com) | Businesses in India. International payments must be switched on in your Razorpay account | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
+
+Each company decides which countries can open an account, so check that first. If none works for you, add your own payment link or bank details under **Other ways to pay**.
+
+To set one up:
+
+1. Set `PUBLIC_URL` in `.env` to the HTTPS address of your site.
+2. Make an account with the company and copy the test keys into `.env`.
+3. In the company's dashboard, add a webhook. This is the message that tells Clipy the money arrived. **Admin settings** shows the address to use.
+4. Choose these events:
+
+| Company | Webhook address | Events |
+| --- | --- | --- |
+| Stripe | `https://your-domain/api/webhooks/pay/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded` |
+| PayPal | `https://your-domain/api/webhooks/pay/paypal` | `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED` |
+| Razorpay | `https://your-domain/api/webhooks/pay/razorpay` | `payment_link.paid` |
+
+5. For Stripe and Razorpay, copy the webhook secret into `.env`.
+6. Restart Clipy and pay once in test mode. The campaign should open by itself.
+7. Replace the test keys with the live ones. For PayPal, also set `PAYPAL_MODE=live`.
+
+Keys stay in `.env` on the server. They are never shown in the browser, saved in the database or sent to GitHub.
+
+If a payment does not fit, for example it is in another currency or the bill was already paid, Clipy does not guess. Every admin gets a notification to check it by hand. A refund or a dispute at the payment company does not change anything in Clipy, so handle those by hand too.
+
+## Changing the site
+
+Open **Edit site**, pick a page, press the part you want to change, then save. Visitors see it when they next open a page. Every change is listed below the page with an **Undo** button. If the same text or picture is used in more than one place, it changes in all of them.
+
+The top bar has several looks, such as Christmas, Snow, Party and plain, with its own text, button, link and end date. The pop-up has a title, text, picture, button and end date. Each visitor sees a pop-up once.
+
+Changing the order of a page, or adding a new page, needs a developer.
 
 ## Admin commands
 
@@ -11,6 +77,8 @@ Run these in the project folder on the server.
 | `npm run admin` | Lists every command |
 | `npm run admin -- users` | Shows accounts, their type, campaigns and clips |
 | `npm run admin -- create-user <email> <name>` | Makes an account and prints a temporary password |
+| `npm run admin -- make-admin <email>` | Gives an account the admin panel |
+| `npm run admin -- remove-admin <email>` | Takes the admin panel away |
 | `npm run admin -- reset-password <email>` | Prints a new temporary password and signs out every device |
 | `npm run admin -- delete-user <email>` | Shows what would be deleted. Add `--yes` to do it |
 | `npm run admin -- stats` | Open campaigns, clips to review, clips to pay, storage used |
@@ -22,7 +90,7 @@ With Docker, put `docker compose exec clipy` in front, for example `docker compo
 
 ## Closing sign ups
 
-Set `SIGNUPS_ENABLED=false` and restart. The first account can always be created. After that, use `create-user`.
+Turn sign ups off in **Admin settings**, or set `SIGNUPS_ENABLED=false` and restart. The first account can always be created. After that, use `create-user`.
 
 ## Settings
 
@@ -39,6 +107,8 @@ Copy `.env.example` to `.env` on your computer, or `.env.production.example` to 
 | `SESSION_DAYS` | `30` | Days before people log in again |
 | `SIGNUPS_ENABLED` | `true` | `false` stops new sign ups |
 | `COOKIE_SECURE` | `false` | `true` on HTTPS. Login fails over plain HTTP when this is true |
+| `PUBLIC_URL` | `http://localhost:5173` | Address of the site. Payment pages send people back here |
+| `STRIPE_...`, `PAYPAL_...`, `RAZORPAY_...` | empty | See [online payments](#online-payments) |
 | `WHATSAPP_ENABLED`, `WHATSAPP_VERIFY_TOKEN` | off | Stored settings only. Clipy does not send WhatsApp messages |
 
 `DOMAIN` is used only by Docker Compose.
@@ -48,12 +118,17 @@ Copy `.env.example` to `.env` on your computer, or `.env.production.example` to 
 | Path | What is there |
 | --- | --- |
 | `server/index.js` | API for accounts, folders, videos and clips. Also serves the built site |
-| `server/market.js` | Campaigns, sent clips, reviews, budgets and earnings |
+| `server/market.js` | Campaigns, sent clips, reviews, payments, budgets, payouts and refunds |
+| `server/gateways.js` | Stripe, PayPal and Razorpay |
+| `server/settings.js` | Site settings, site changes, people, notifications and the admin log |
 | `server/db.js` | Database tables and helpers |
 | `server/services/` | Clip making with FFmpeg, the queue and live progress |
 | `src/data/site.js`, `src/data/catalog.js` | Text of the public pages |
 | `src/pages/HomePage.jsx` | Home page and price cards |
 | `src/pages/MarketPages.jsx` | Campaign, review and earnings screens |
+| `src/pages/AdminPages.jsx`, `src/pages/SiteEditorPage.jsx` | Admin panel and site editor |
+| `src/editable/` | Swaps in the text, links and pictures an admin changed |
+| `src/components/Scenes.jsx` | Moving pictures on the public pages |
 | `src/pages/DashboardPage.jsx` | Creator home and clipper home |
 | `src/components/PublicLayout.jsx` | Menus, holiday bar and footer |
 | `src/styles/clipy-site.css`, `src/styles/clipy-app.css` | Look of the public site and of the dashboards |
@@ -68,10 +143,13 @@ Adding an entry to `src/data/site.js` or `src/data/catalog.js` creates its page,
 - Money is stored in cents.
 - Pay for a clip is views / 1,000 x rate, limited by the most one clip can earn and by the budget left.
 - Approved and paid clips both use the budget.
-- Only the owner of a campaign can review its clips. Clippers see only their own.
+- Only the owner of a campaign or an admin can review its clips. Clippers see only their own.
 - A link can be used once across the whole site and must match an accepted app.
-- Paid is final.
-- Payment details are shown to a creator only after they approve that clipper's clip.
+- A campaign opens only after its money arrived. The fee comes off once.
+- One online payment counts once, even when the company reports it many times. Messages with a wrong signature are refused.
+- Creators never see how a clipper is paid. Only admins do.
+- A sent payout is final.
+- Only admins can open the admin panel or its API.
 
 ## Marketplace API
 
@@ -84,16 +162,21 @@ Send `Authorization: Bearer <token>` from `POST /api/auth/login`, or use the log
 | `GET /api/campaigns/:id` | Logged in | One campaign with its clips, or only yours |
 | `PATCH /api/campaigns/:id` | Owner | Edit, pause or end |
 | `POST /api/campaigns/:id/submissions` | Logged in, not the owner | Send a clip link |
-| `PATCH /api/submissions/:id` | Campaign owner | Approve, say no or mark as paid |
+| `PATCH /api/submissions/:id` | Campaign owner or admin | Approve, say no or change the views |
+| `PUT`, `DELETE /api/campaigns/:id/payment` | Owner | Start or cancel a payment |
+| `POST /api/campaigns/:id/checkout` | Owner | Get the address of an online payment page |
+| `POST /api/webhooks/pay/:company` | Payment company | Says that money arrived |
+| `POST /api/my/payouts` | Clipper | Ask to get paid |
 | `GET /api/my/campaigns` | Logged in | Your campaigns |
 | `GET /api/my/submissions` | Logged in | Your clips and totals |
+| `/api/admin/...` | Admin | Money, settings, people, site changes, notifications and log |
 
 ## What is not built
 
-- **Payments.** Creators pay clippers outside Clipy and mark the clip as paid. Taking cards or sending payouts needs a payment company.
-- **Automatic view counts.** The creator types in the views. Reading them automatically needs approval from each app.
-- **Disputes.** There is no way for a clipper to challenge a review or a missing payment inside Clipy.
-- **Email.** No verification, password reset or notification emails are sent.
-- **Login limits.** Repeated wrong passwords are not blocked. Add a limit in your proxy before opening the site to the public.
+- **Automatic payouts and refunds.** You send them yourself, then mark them in **Money**.
+- **Automatic view counts.** The creator types in the views, and an admin can correct them. Reading them automatically needs approval from each app.
+- **Taxes and identity checks.** Holding money for other people has legal rules in most countries. Ask a local expert before you take real payments.
+- **Disputes.** People contact your support email. There is no dispute screen.
+- **Email.** No verification, password reset or notification emails are sent. Notifications show inside the dashboard.
 
-Thumbnails can be opened without logging in by anyone who has their random address.
+After 10 wrong passwords an account has to wait 15 minutes. Thumbnails can be opened without logging in by anyone who has their random address.

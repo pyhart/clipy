@@ -2,8 +2,8 @@
 
 Clipy has two kinds of people:
 
-- **Creators** make videos. They post campaigns and pay for views.
-- **Clippers** cut short clips from those videos, post them on their own pages and get paid.
+- **Creators** make videos. They post campaigns and pay Clipy for views.
+- **Clippers** cut short clips from those videos, post them on their own pages and get paid by Clipy.
 
 You choose one when you sign up. You can switch any time in **Settings**, and nothing is lost.
 
@@ -12,10 +12,11 @@ You choose one when you sign up. You can switch any time in **Settings**, and no
 ### Get paid in five steps
 
 1. Press **Start free** and choose **Earn by clipping**.
-2. Open **Settings** and fill in **How creators can pay you**, for example your PayPal address.
+2. Open **Settings** and fill in how you want to be paid, for example your PayPal address.
 3. Open **Find campaigns** and pick one. Check the pay, the rules and the budget left.
 4. Cut a clip and post it on your own TikTok, Instagram, YouTube or other page.
 5. Open the campaign again, paste the link to your post and press **Send clip**.
+6. When your clips are approved, open **My earnings** and press **Get paid**.
 
 ### Your screens
 
@@ -24,7 +25,7 @@ You choose one when you sign up. You can switch any time in **Settings**, and no
 | Home | What you earned, what is waiting to be paid, new campaigns and your latest clips |
 | Find campaigns | Every open campaign. Search, choose an app, or sort by newest, best pay or budget left |
 | Campaign | The videos, the rules, the pay, the box to send a clip, and your own clips there |
-| My earnings | Every clip you sent, with its views, money and status |
+| My earnings | Your balance, the **Get paid** button, past payouts and every clip you sent |
 | Cut a clip | The free editor. Upload a video, mark the start and end, choose a shape, press **Make clip** |
 | Videos | Videos you uploaded |
 | Finished clips | Watch, download or delete clips. Select many to get one ZIP file |
@@ -37,9 +38,9 @@ You choose one when you sign up. You can switch any time in **Settings**, and no
 | Status | Meaning |
 | --- | --- |
 | Waiting for review | The creator has not looked yet |
-| Approved | The creator said yes. The money is owed to you |
+| Approved | The clip counts. The money is in your balance |
 | Not accepted | The creator said no. The reason is next to the clip |
-| Paid | The creator says they sent the money |
+| Paid | Clipy sent you the money |
 
 ### How the pay is worked out
 
@@ -55,7 +56,9 @@ Three things can change the amount:
 
 - Only send links to your own posts. Each link can be sent once, by one person.
 - The link must come from an app the campaign accepts.
-- Creators pay you directly. Clipy does not hold the money and cannot force a payment, so start small with someone new.
+- Creators pay Clipy before a campaign opens, so the budget you see is already there.
+- There is a smallest amount for a payout. **My earnings** shows it.
+- The bell shows a message when a clip is reviewed and when a payout is sent.
 
 ### Editor shortcuts
 
@@ -73,9 +76,9 @@ Three things can change the amount:
 
 1. Press **Start free** and choose **Get my videos clipped**.
 2. Press **New campaign**. Add a title, a link to your videos and what you want.
-3. Choose the apps, the pay for 1,000 views and your total budget.
+3. Choose the apps, the pay for 1,000 views and your total budget. Then pay Clipy by card, PayPal or another way shown on the screen. The campaign opens when the money arrives.
 4. When clips arrive, press **Watch clip**, then **Approve** or **Say no**.
-5. Send the money to the clipper, then press **I paid**.
+5. Clipy pays the clippers. You never send them money yourself.
 
 ### Your screens
 
@@ -84,7 +87,7 @@ Three things can change the amount:
 | Home | Views from clips, what clippers earned, clips to review and open campaigns |
 | My campaigns | All your campaigns. The card shows how many clips need a review |
 | New campaign | The form to post a campaign |
-| Campaign | Edit, pause or end it, and review every clip |
+| Campaign | Pay, add more budget, edit, pause or end it, and review every clip |
 | Find campaigns | See what other creators pay |
 | Settings | Name and password |
 
@@ -92,11 +95,11 @@ Three things can change the amount:
 
 - **Approve** asks for the views. Open the post, read the number and type it in. Clipy shows the amount before you confirm.
 - **Say no** asks for a reason. The clipper sees it.
-- **Update views** changes the number on an approved clip while it is unpaid.
-- **I paid** closes the clip for good. Press it only after you sent the money.
+- **Update views** changes the number on an approved clip until the clipper is paid.
 
 ### Rules that protect clippers
 
 - After the first clip arrives you can raise the pay but not lower it.
-- The budget cannot go below what clippers already earned.
-- When the budget is used up, no new clips are accepted. Raise it to continue.
+- Clipy's fee is shown before you pay. It comes off your payment, and the rest goes to clippers.
+- When the budget is used up, no new clips are accepted. Add more to continue.
+- When a campaign ends, Clipy sends back the budget nobody earned. The fee is not sent back.

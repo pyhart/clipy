@@ -10,14 +10,19 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  MessageSquare,
+  PenLine,
   Plus,
   Scissors,
   Search,
   Settings,
+  SlidersHorizontal,
   Upload,
+  Users,
   Wallet,
   X
 } from 'lucide-react';
+import { Bell } from './Bell.jsx';
 import { Logo } from './Logo.jsx';
 import { useTitle } from './PageKit.jsx';
 import { ThemeButton } from './ThemeButton.jsx';
@@ -34,11 +39,24 @@ const EDITOR = [
   { to: '/app/history', label: 'History', Icon: Clock },
   { to: '/app/workspaces', label: 'Folders', Icon: FolderKanban }
 ];
+const EARN = { to: '/app/earnings', label: 'My earnings', Icon: Wallet };
+const MINE = { to: '/app/my-campaigns', label: 'My campaigns', Icon: Megaphone };
+const NEW = { to: '/app/campaigns/new', label: 'New campaign', Icon: Plus };
+const ADMIN = [
+  { to: '/app/admin/money', label: 'Money', Icon: Wallet },
+  { to: '/app/admin/campaigns', label: 'All campaigns', Icon: Megaphone },
+  { to: '/app/admin/people', label: 'People', Icon: Users },
+  { to: '/app/admin/messages', label: 'Announcements', Icon: MessageSquare },
+  { to: '/app/admin/site', label: 'Edit site', Icon: PenLine },
+  { to: '/app/admin/settings', label: 'Admin settings', Icon: SlidersHorizontal }
+];
 const NAVS = {
-  clipper: [[null, [HOME, FIND, { to: '/app/earnings', label: 'My earnings', Icon: Wallet }]], ['Clip editor', EDITOR], ['Account', [SETTINGS]]],
-  creator: [[null, [HOME, { to: '/app/my-campaigns', label: 'My campaigns', Icon: Megaphone }, { to: '/app/campaigns/new', label: 'New campaign', Icon: Plus }, FIND]], ['Account', [SETTINGS]]]
+  /* An admin can do everything a creator and a clipper can. */
+  admin: [[null, [HOME]], ['Admin', ADMIN], ['Campaigns', [MINE, NEW, FIND, EARN]], ['Clip editor', EDITOR], ['Account', [SETTINGS]]],
+  clipper: [[null, [HOME, FIND, EARN]], ['Clip editor', EDITOR], ['Account', [SETTINGS]]],
+  creator: [[null, [HOME, MINE, NEW, FIND]], ['Account', [SETTINGS]]]
 };
-const TITLES = [...EDITOR, FIND, SETTINGS, { to: '/app/earnings', label: 'My earnings' }, { to: '/app/my-campaigns', label: 'My campaigns' }, { to: '/app/campaigns/new', label: 'New campaign' }];
+const TITLES = [...EDITOR, ...ADMIN, FIND, SETTINGS, EARN, MINE, NEW];
 function titleFromPath(pathname) {
   if (/^\/app\/campaigns\/.+\/edit$/.test(pathname)) return 'Edit campaign';
   return TITLES.find((t) => t.to === pathname.replace(/\/$/, ''))?.label || (pathname.startsWith('/app/campaigns/') ? 'Campaign' : 'Home');
@@ -57,6 +75,7 @@ export function AppShell() {
   const [cmdQuery, setCmdQuery] = useState('');
   const [sseTick, setSseTick] = useState(0);
   const [lastEvent, setLastEvent] = useState(null);
+  const [notices, setNotices] = useState(0);
   const wsRef = useRef(null);
 
   // Close workspace dropdown on outside click
@@ -101,6 +120,7 @@ export function AppShell() {
     es.addEventListener('job:failed', handle('job:failed'));
     es.addEventListener('clip:updated', handle('clip:updated'));
     es.addEventListener('source:created', handle('source:created'));
+    es.addEventListener('notice', (e) => { setNotices((n) => n + 1); try { push(JSON.parse(e.data).text); } catch {} });
     return () => es.close();
   }, [activeWorkspace?.id, push]);
 
@@ -121,7 +141,7 @@ export function AppShell() {
   };
 
   const creator = user?.accountType === 'creator';
-  const groups = NAVS[creator ? 'creator' : 'clipper'];
+  const groups = NAVS[user?.role === 'admin' ? 'admin' : creator ? 'creator' : 'clipper'];
   const inEditor = EDITOR.some((n) => location.pathname.startsWith(n.to));
   const filteredNav = groups.flatMap(([, links]) => links).filter((n) =>
     n.label.toLowerCase().includes(cmdQuery.trim().toLowerCase())
@@ -233,6 +253,7 @@ export function AppShell() {
               </span>
               <kbd>Ctrl K</kbd>
             </button>
+            <Bell tick={notices} />
             <ThemeButton />
             <Link className="btn btn-primary btn-sm" to={creator ? '/app/campaigns/new' : '/app/campaigns'}>
               {creator ? <Plus size={14} /> : <Search size={14} />}

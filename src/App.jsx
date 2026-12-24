@@ -27,6 +27,11 @@ const CampaignPage = pick(market, 'CampaignPage');
 const EarningsPage = pick(market, 'EarningsPage');
 const SettingsPage = pick(() => import('./pages/SettingsPage.jsx'), 'SettingsPage');
 
+const admin = () => import('./pages/AdminPages.jsx');
+const AdminOnly = pick(admin, 'AdminOnly');
+const ADMIN = [['money', 'AdminMoneyPage'], ['campaigns', 'AdminCampaignsPage'], ['people', 'AdminPeoplePage'], ['messages', 'AdminMessagesPage'], ['settings', 'AdminSettingsPage']].map(([path, name]) => ({ path, View: pick(admin, name) }));
+const SiteEditorPage = pick(() => import('./pages/SiteEditorPage.jsx'), 'SiteEditorPage');
+
 const PUBLIC = [
   ['/campaigns', product, 'CampaignsPage'],
   ['/modules', product, 'ModulesPage'], ['/modules/:slug', product, 'ModuleDetailPage'],
@@ -92,6 +97,11 @@ export default function App() {
               <Route path="history" element={<HistoryPage />} />
               <Route path="workspaces" element={<WorkspacesPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="admin" element={<AdminOnly />}>
+                <Route index element={<Navigate to="/app" replace />} />
+                {ADMIN.map(({ path, View }) => <Route key={path} path={path} element={<View />} />)}
+                <Route path="site" element={<SiteEditorPage />} />
+              </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

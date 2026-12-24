@@ -5,10 +5,11 @@ import { ArrowRight, Check, Copy, Plus } from 'lucide-react';
 import { PublicLayout, LinkIcon } from './PublicLayout.jsx';
 import { Reveal, ShineButton } from './Motion.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { withBrand } from '../editable/site.js';
 
 export function useTitle(title) {
   useEffect(() => {
-    document.title = title ? `${title} | Clipy` : 'Clipy | Get paid to clip videos';
+    document.title = withBrand(title ? `${title} | Clipy` : 'Clipy | Get paid to clip videos');
   }, [title]);
 }
 
@@ -27,6 +28,26 @@ export function PageHero({ title, chip, after, children, crumbs, stickers }) {
         {children && <div className="ck-ph-kids ck-rise" style={{ '--d': '120ms' }}>{children}</div>}
       </div>
     </section>
+  );
+}
+
+/* White page header for pages that are read, not browsed. */
+export function LightHero({ title, chip, children, wide, crumbs }) {
+  return (
+    <section className={`lh${wide ? ' lh-wide' : ''}`}><div className="po-wrap">
+      {crumbs && <nav className="ck-crumbs" aria-label="Breadcrumb">{crumbs.map(([to, name]) => <Link key={to} to={to}>{name}</Link>)}</nav>}
+      <h1 className="ck-rise">{title} {chip && <span className="accent">{chip}</span>}</h1>
+      {children && <div className="ck-rise lh-kids" style={{ '--d': '100ms' }}>{children}</div>}
+    </div></section>
+  );
+}
+export const Sec = ({ children, id, tone }) => <section className={`po-sec${tone ? ' tone' : ''}`} id={id}><div className="po-wrap">{children}</div></section>;
+
+export function Tabs({ options, value, set, label }) {
+  return (
+    <div className="tb" role="group" aria-label={label}>
+      {options.map(([k, name, img]) => <button key={k} type="button" aria-pressed={value === k} className={value === k ? 'on' : ''} onClick={() => set(k)}>{img && <img src={img} alt="" />}{name}</button>)}
+    </div>
   );
 }
 

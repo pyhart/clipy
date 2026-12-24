@@ -9,14 +9,15 @@ import { Workflow } from '../components/Workflow.jsx';
 import { SmartVideo } from '../components/Media.jsx';
 import { Faq, Steps, useTitle } from '../components/PageKit.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { PLATFORMS } from '../data/site.js';
+import { PLATFORMS, feeText } from '../data/site.js';
 import { money, views } from '../lib/format.js';
+import { site } from '../editable/site.js';
 import { CampaignCard, useApi } from './MarketPages.jsx';
 
 const ROTATING_AUDIENCE = ['podcasters.', 'streamers.', 'clippers.'];
 const SIDES = {
   clipper: [['Pick a campaign', 'See what each creator pays for 1,000 views.'], ['Cut and post', 'Post the best moment on your own page.'], ['Get paid', 'Paste the link. Earn when the creator says yes.']],
-  creator: [['Post a campaign', 'Add your videos, your rules and your budget.'], ['Get clips', 'Clippers cut your videos and post them.'], ['Pay for views', 'Approve the clips you like and pay what they earned.']]
+  creator: [['Post a campaign', 'Add your videos, your rules and your budget.'], ['Get clips', 'Clippers cut your videos and post them.'], ['Pay for views', 'Approve the clips you like. Clipy pays the clippers.']]
 };
 const MADE_FOR = [
   { to: '/customers/podcasters', title: 'Every episode has ten clips in it.', name: 'Podcasters', text: 'Let clippers find the stories and jokes ', bold: 'while you record the next one.' },
@@ -24,8 +25,8 @@ const MADE_FOR = [
   { to: '/customers/new-clippers', title: 'No followers? Start anyway.', name: 'Clippers', text: 'You are paid for views on the clip, ', bold: 'not for followers.' }
 ];
 const FEATURES = [
-  ['budget', PiggyBank, 'The budget is a hard stop', 'Creators set the most they will spend. It never goes over.'],
-  ['earnings', Wallet, 'See what every clip made', 'Views, money owed and money paid, all in one list.'],
+  ['budget', PiggyBank, 'The budget is a hard stop', 'Creators pay it to Clipy first, so the money is there. It never goes over.'],
+  ['earnings', Wallet, 'See what every clip made', 'Views, your balance and your payouts, all in one place.'],
   ['review', BadgeCheck, 'Creators check each clip', 'If it is a no, the clipper sees the reason.'],
   ['fair-play', ShieldCheck, 'The pay cannot drop', 'Once clips come in, a creator can only make the deal better.']
 ];
@@ -34,8 +35,8 @@ const FAQS = [
   ['How do clippers earn money?', 'Creators pay a set price for every 1,000 views. If the price is $3 and your clip gets 50,000 views, you earn $150.'],
   ['What do creators get?', 'More people see them. Many clippers post their videos on many pages, and creators pay only for clips they approve.'],
   ['Do I need followers to start?', 'No. You are paid for views on the clip, not for followers.'],
-  ['How does the money reach clippers?', 'The creator pays the clipper directly, using the payment details the clipper added. Clipy does not hold the money.'],
-  ['Who counts the views?', 'The creator opens the post and enters the views it shows. The number can be updated until the clip is paid.']
+  ['How does the money reach clippers?', 'Creators pay Clipy before a campaign opens. When a clip is approved, the money goes to the balance of the clipper, and Clipy pays it out.'],
+  ['Who counts the views?', 'The creator opens the post and enters the views it shows. If the clip keeps growing, the creator can raise the number.']
 ];
 
 /* This rotates on a timer. Keeping the state here stops the whole page from re-rendering, which phones feel. */
@@ -196,7 +197,7 @@ export function HomePage() {
 /* Also used by the pricing page. */
 const PLANS = [
   ['clipper', 'Clippers', '$0', 'Start earning', ['Join any open campaign', 'Free clip editor', 'No watermark', 'Clipy takes nothing from your pay']],
-  ['creator', 'Creators', 'You choose', 'Post a campaign', ['Set your pay per 1,000 views', 'Set a budget it cannot go over', 'Pay only for clips you approve', 'No Clipy fee right now']]
+  ['creator', 'Creators', 'You choose', 'Post a campaign', ['Set your pay per 1,000 views', 'Set a budget it cannot go over', 'Pay only for clips you approve', site.feePercent ? `Clipy keeps ${feeText}` : 'No Clipy fee right now']]
 ];
 export function Plans({ user }) {
   return (

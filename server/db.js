@@ -151,6 +151,7 @@ db.exec(`
 const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
 if (!userColumns.includes('account_type')) db.exec("ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'clipper'");
 if (!userColumns.includes('payout_note')) db.exec("ALTER TABLE users ADD COLUMN payout_note TEXT NOT NULL DEFAULT ''");
+if (!userColumns.includes('suspended')) db.exec('ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0');
 
 export function newId(prefix = '') {
   const raw = crypto.randomBytes(8).toString('hex');

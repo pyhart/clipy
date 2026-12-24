@@ -16,7 +16,7 @@ nano .env
 docker compose up -d --build
 ```
 
-Set `DOMAIN` in `.env`. Create your own account on the site first. For a public marketplace, then set `SIGNUPS_ENABLED=true` and run `docker compose up -d` again.
+Set `DOMAIN` and `PUBLIC_URL` in `.env`. Create your own account on the site first, because the first account becomes the admin. For a public marketplace, then set `SIGNUPS_ENABLED=true` and run `docker compose up -d` again.
 
 Update:
 
@@ -66,13 +66,17 @@ Cloudflare serves the pages and forwards `/api` to your server from option 1 or 
 
 Cloudflare limits the size of one upload on its plans, so large videos may fail this way. Options 1 and 2 have no such limit.
 
+## Payments
+
+Add the keys of Stripe, PayPal or Razorpay to `.env`, restart, and add the webhook address in the company's dashboard. The steps are in the [admin guide](ADMIN_GUIDE.md#online-payments).
+
 ## Backups
 
 ```bash
 npm run admin -- backup
 ```
 
-This copies the database only. Uploads and clips are in the data folder, so copy that folder as well.
+This copies the database only. Uploads and clips are in the data folder, so copy that folder as well. Pictures and videos an admin adds to the site are in there too.
 
 ## Check that it works
 
@@ -86,4 +90,6 @@ Open `https://your-domain/api/health`, then sign up, post a test campaign and se
 | Clips fail to be made | Run `npm run check:ffmpeg` |
 | Large uploads stop | Raise `MAX_UPLOAD_MB` and `client_max_body_size` in nginx |
 | Server is slow while making clips | Set `RENDER_CONCURRENCY=1` |
+| Paid, but the campaign stays closed | Check the webhook address and secret, then look at the server log. You can still confirm it by hand in **Money** |
+| The payment page sends people to the wrong address | Set `PUBLIC_URL` and restart |
 | "Set BACKEND_URL" message | Add the variable in the Pages project and deploy again |

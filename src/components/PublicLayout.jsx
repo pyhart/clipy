@@ -4,10 +4,8 @@ import { ArrowRight, ChevronDown, LogIn, Menu, Scissors, X, Zap } from 'lucide-r
 import { useAuth } from '../context/AuthContext.jsx';
 import { MODULES, USE_CASES } from '../data/catalog.js';
 import { COMPARISONS, INTEGRATIONS, PLATFORMS, RESOURCES, compareLink } from '../data/site.js';
+import { EDITING, running, site } from '../editable/site.js';
 import { ChatWidget } from './ChatWidget.jsx';
-
-/* The holiday bar removes itself on this date. */
-const HOLIDAY_ENDS = Date.parse('2027-01-02T00:00:00Z');
 
 const useCaseLink = (u) => ({ to: `/customers/${u.slug}`, name: u.title, short: u.shortDesc, Icon: u.Icon });
 const side = (s) => USE_CASES.filter((u) => u.side === s).map(useCaseLink);
@@ -38,21 +36,55 @@ const Grove = ({ side, house }) => (
   </svg>
 );
 
-const PromoBar = memo(function PromoBar() {
+/* A link from the admin panel can point inside or outside the site. */
+export const Go = ({ to, ...rest }) => (/^(https?:|mailto:)/.test(to) ? <a href={to} {...rest} /> : <Link to={to || '/'} {...rest} />);
+
+const falling = (n) => Array.from({ length: n }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 5) % 100}%`, animationDelay: `${-(i * 0.7)}s`, animationDuration: `${5 + (i % 4)}s` }} />);
+/* Text, colors, link and last day are set in the admin panel. */
+export const PromoBar = memo(function PromoBar({ b = site.banner }) {
+  const xmas = b.style === 'christmas';
   return (
-    <div className="ck-promo">
-      <span className="ck-lights" aria-hidden="true" /><span className="ck-lights ck-lights-b" aria-hidden="true" />
-      <span className="ck-snow" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 5) % 100}%`, animationDelay: `${-(i * 0.7)}s`, animationDuration: `${5 + (i % 4)}s` }} />)}</span>
-      <Grove side="l" house /><Grove side="r" />
-      <span className="ck-drift" aria-hidden="true" />
+    <div className={`ck-promo ck-promo-${b.style}`} style={b.color ? { background: b.color } : undefined}>
+      {xmas && <><span className="ck-lights" aria-hidden="true" /><span className="ck-lights ck-lights-b" aria-hidden="true" /></>}
+      {(xmas || b.style === 'snow') && <span className="ck-snow" aria-hidden="true">{falling(14)}</span>}
+      {b.style === 'party' && <span className="ck-snow ck-conf" aria-hidden="true">{falling(16)}</span>}
+      {xmas && <><Grove side="l" house /><Grove side="r" /></>}
+      {(xmas || b.style === 'snow') && <span className="ck-drift" aria-hidden="true" />}
       <div className="ck-promo-in">
-        <span className="ck-promo-tag">Christmas</span>
-        <span className="ck-promo-text"><b>Get paid to clip</b> <span>this holiday</span></span>
-        <Link className="ck-claim" to="/campaigns">Find campaigns <ArrowRight size={15} /></Link>
+        {b.tag && <span className="ck-promo-tag">{b.tag}</span>}
+        <span className="ck-promo-text"><b>{b.text}</b> {b.extra && <span>{b.extra}</span>}</span>
+        {b.button && <Go className="ck-claim" to={b.link}>{b.button} <ArrowRight size={15} /></Go>}
       </div>
     </div>
   );
 });
+
+/* Shown once to each visitor. Changing the text shows it again. */
+function PopUp() {
+  const p = site.popup;
+  const key = `clipy-popup:${p.title}|${p.text}`.slice(0, 200);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!running(p) || !p.title || EDITING) return undefined;
+    try { if (localStorage.getItem(key)) return undefined; } catch { /* Private mode: show it. */ }
+    const t = setTimeout(() => setOpen(true), 1800);
+    return () => clearTimeout(t);
+  }, [p, key]);
+  const close = () => { setOpen(false); try { localStorage.setItem(key, '1'); } catch { /* Shown again next time. */ } };
+  useEffect(() => {
+    if (!open) return undefined;
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  });
+  if (!open) return null;
+  return (
+    <div className="pu" onClick={close}><div role="dialog" aria-modal="true" aria-label={p.title} onClick={(e) => e.stopPropagation()}>
+      {p.image && <img src={p.image} alt="" />}<button type="button" aria-label="Close" autoFocus onClick={close}><X size={20} /></button>
+      <section><h2>{p.title}</h2>{p.text && <p>{p.text}</p>}{p.button && <Go className="ck-start" to={p.link} onClick={close}>{p.button}</Go>}</section>
+    </div></div>
+  );
+}
 
 export function LinkIcon({ img, Icon, size = 20 }) {
   return <span className="ck-ico">{img ? <img src={img} alt="" width={size} height={size} /> : <Icon size={size} strokeWidth={1.9} />}</span>;
@@ -61,7 +93,7 @@ const MenuLink = ({ l, onClick }) => (
   <Link className="ck-ml" to={l.to} onClick={onClick}><LinkIcon {...l} /><span><b>{l.name}</b>{l.short && <small>{l.short}</small>}</span></Link>
 );
 const Brand = () => (
-  <Link to="/" className="ck-brand" aria-label="Clipy home"><span><Scissors size={18} strokeWidth={2.4} /></span>Clipy</Link>
+  <Link to="/" className="ck-brand" aria-label="Clipy home"><span>{site.logo ? <img src={site.logo} alt="" /> : <Scissors size={18} strokeWidth={2.4} />}</span>Clipy</Link>
 );
 
 function Nav() {
@@ -148,7 +180,7 @@ const FOOT = [
 ];
 
 export function PublicLayout({ children }) {
-  const promo = HOLIDAY_ENDS > Date.now();
+  const promo = running(site.banner) && Boolean(site.banner.text);
   return (
     <div className={`po-page ck${promo ? ' has-promo' : ''}`}>
       {promo && <PromoBar />}
@@ -161,11 +193,12 @@ export function PublicLayout({ children }) {
               <div key={title}><h4>{title}</h4>{links.map(([to, name]) => <Link key={to} to={to}>{name}</Link>)}</div>
             ))}
           </div>
-          <div className="ck-foot-end"><Brand /><span>&copy; 2026 Clipy</span></div>
+          <div className="ck-foot-end"><Brand /><span>&copy; {new Date().getFullYear()} Clipy</span></div>
         </div>
-        <div className="ck-word" aria-hidden="true">{'Clipy'.split('').map((c, i) => <span key={i} style={{ animationDelay: `${i * 0.18}s` }}>{c}</span>)}</div>
+        <div className="ck-word" aria-hidden="true" style={site.brand.length > 6 ? { fontSize: `${150 / site.brand.length}vw` } : undefined}>{site.brand.split('').map((c, i) => <span key={i} style={{ animationDelay: `${i * 0.18}s` }}>{c}</span>)}</div>
       </footer>
       <ChatWidget />
+      <PopUp />
     </div>
   );
 }

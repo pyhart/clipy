@@ -1,0 +1,210 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import multer from 'multer';
+import { hashPassword, requireAuth } from './auth.js';
+import { CONFIG, DATA_DIR } from './config.js';
+import { db, newId } from './db.js';
+import { broadcast } from './services/events.js';
+
+/* Everything the admin panel controls apart from money: settings, site edits, files, people and notifications. */
+db.exec(`
+  CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS site_edits (kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, key));
+  CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY, who TEXT NOT NULL, action TEXT NOT NULL, created_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS notifications (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    link TEXT NOT NULL DEFAULT '',
+    read INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at DESC);
+`);
+
+export class Bad extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
+export const route = (fn) => (req, res) => {
+  try { fn(req, res); } catch (err) {
+    if (!(err instanceof Bad)) throw err;
+    res.status(err.status).json({ error: err.message });
+  }
+};
+export const text = (v, max) => String(v ?? '').trim().slice(0, max);
+export const isAdmin = (req) => req.auth.user.role === 'admin';
+export const requireAdmin = [requireAuth, (req, res, next) => (isAdmin(req) ? next() : res.status(403).json({ error: 'Admins only' }))];
+export const log = (req, action) => db.prepare('INSERT INTO admin_log (who, action, created_at) VALUES (?, ?, ?)').run(req.auth.user.name, action.slice(0, 300), Date.now());
+
+/* ---------------- Settings ---------------- */
+const DEFAULTS = {
+  brand: 'Clipy', logo: '', supportEmail: '', signups: true,
+  feePercent: 0, minPayout: 10, minBudget: 1, payMethods: [],
+  banner: { on: true, style: 'christmas', color: '', tag: 'Christmas', text: 'Get paid to clip', extra: 'this holiday', button: 'Find campaigns', link: '/campaigns', ends: '2027-01-01' },
+  popup: { on: false, title: '', text: '', image: '', button: '', link: '', ends: '' }
+};
+const siteLink = (v) => {
+  const s = text(v, 500);
+  if (!s || /^\/(?!\/)/.test(s) || /^(https?:\/\/|mailto:)[^\s]+$/i.test(s)) return s;
+  throw new Bad('A link must start with / or https://');
+};
+const siteFile = (v) => {
+  const s = text(v, 300);
+  if (!s || /^\/(api\/site\/files|img|icons|videos)\/[\w./-]+$/.test(s)) return s;
+  throw new Bad('Upload the file first');
+};
+const amount = (label, min, max) => (v) => {
+  const n = Math.round(Number(v) * 100) / 100;
+  if (!Number.isFinite(n) || n < min || n > max) throw new Bad(`${label} must be between ${min} and ${max}`);
+  return n;
+};
+const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+const color = (v) => (/^#[0-9a-f]{6}$/i.test(v) ? v : '');
+const str = (max) => (v) => text(v, max);
+const shape = (rules) => (v, old) => Object.fromEntries(Object.entries(rules).map(([k, read]) => [k, v?.[k] === undefined ? old[k] : read(v[k])]));
+const CLEAN = {
+  brand: (v) => text(v, 30) || 'Clipy', logo: siteFile, supportEmail: str(120), signups: Boolean,
+  feePercent: amount('The fee', 0, 90), minPayout: amount('The smallest payout', 0.01, 10000), minBudget: amount('The smallest budget', 1, 100000),
+  payMethods: (v) => (Array.isArray(v) ? v : []).slice(0, 10).map((m) => ({ name: text(m?.name, 60), details: text(m?.details, 600), link: siteLink(m?.link) })).filter((m) => m.name),
+  banner: shape({ on: Boolean, style: (v) => (['christmas', 'snow', 'party', 'plain'].includes(v) ? v : 'plain'), color, tag: str(30), text: str(80), extra: str(60), button: str(30), link: siteLink, ends: day }),
+  popup: shape({ on: Boolean, title: str(80), text: str(400), image: siteFile, button: str(30), link: siteLink, ends: day })
+};
+export function getSettings() {
+  const s = structuredClone(DEFAULTS);
+  for (const { key, value } of db.prepare('SELECT key, value FROM settings').all()) {
+    if (!(key in s)) continue;
+    const v = JSON.parse(value);
+    s[key] = v && typeof v === 'object' && !Array.isArray(v) ? { ...s[key], ...v } : v;
+  }
+  return s;
+}
+export const signupsOpen = () => CONFIG.signupsEnabled && getSettings().signups;
+
+/* ---------------- Notifications ---------------- */
+export function notify(userId, message, link = '') {
+  db.prepare('INSERT INTO notifications (id, user_id, text, link, created_at) VALUES (?, ?, ?, ?, ?)').run(newId('ntf'), userId, message, link, Date.now());
+  broadcast('notice', { text: message }, { userId });
+}
+export const notifyAdmins = (message, link) => db.prepare("SELECT id FROM users WHERE role = 'admin' AND suspended = 0").all().forEach((u) => notify(u.id, message, link));
+
+export const site = express.Router();
+
+/* Public: what every page needs before it draws. Payment details are never in here. */
+site.get('/site', route((_req, res) => {
+  const { payMethods, ...s } = getSettings();
+  const edits = { text: {}, link: {}, media: {} };
+  for (const e of db.prepare('SELECT kind, key, value FROM site_edits').all()) edits[e.kind][e.key] = e.value;
+  res.set('Cache-Control', 'no-cache').json({ ...s, signups: signupsOpen(), edits });
+}));
+
+const FILES = path.join(DATA_DIR, 'site');
+fs.mkdirSync(FILES, { recursive: true });
+const TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/avif': '.avif', 'video/mp4': '.mp4', 'video/webm': '.webm' };
+site.get('/site/files/:name', (req, res) => {
+  if (!/^file_[0-9a-f]+\.\w+$/.test(req.params.name)) return res.status(404).json({ error: 'File not found' });
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.sendFile(req.params.name, { root: FILES, maxAge: '30d', immutable: true }, (err) => { if (err && !res.headersSent) res.status(404).json({ error: 'File not found' }); });
+});
+
+site.get('/notifications', requireAuth, route((req, res) => {
+  const me = req.auth.user.id;
+  res.json({
+    unread: db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read = 0').get(me).n,
+    items: db.prepare('SELECT id, text, link, read, created_at AS createdAt FROM notifications WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 40').all(me)
+  });
+}));
+site.post('/notifications/read', requireAuth, route((req, res) => {
+  db.prepare('UPDATE notifications SET read = 1 WHERE user_id = ?').run(req.auth.user.id);
+  res.json({ ok: true });
+}));
+
+/* ---------------- Admin ---------------- */
+site.use('/admin', requireAdmin);
+
+site.get('/admin/settings', route((_req, res) => res.json({ settings: getSettings(), signupsLocked: !CONFIG.signupsEnabled })));
+site.put('/admin/settings', route((req, res) => {
+  const old = getSettings();
+  const next = Object.entries(req.body || {}).filter(([k]) => Object.hasOwn(CLEAN, k)).map(([k, v]) => [k, CLEAN[k](v, old[k])]);
+  if (!next.length) throw new Bad('Nothing to save');
+  const save = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value');
+  for (const [k, v] of next) save.run(k, JSON.stringify(v));
+  const names = { feePercent: `fee to ${getSettings().feePercent}%`, payMethods: 'ways to pay', banner: 'top bar', popup: 'pop-up', minPayout: 'smallest payout', minBudget: 'smallest budget', supportEmail: 'support email', signups: 'sign ups', brand: 'name', logo: 'logo' };
+  log(req, `Changed ${next.map(([k]) => names[k]).join(', ')}`);
+  res.json({ settings: getSettings() });
+}));
+
+/* One changed text, link or picture. An empty text hides it. "value: null" brings the original back. */
+site.put('/admin/edits', route((req, res) => {
+  const { kind, key, value } = req.body || {};
+  if (!['text', 'link', 'media'].includes(kind) || typeof key !== 'string' || !key.trim() || key.length > 4000) throw new Bad('Unknown part of the site');
+  if (value === null) db.prepare('DELETE FROM site_edits WHERE kind = ? AND key = ?').run(kind, key);
+  else {
+    const v = kind === 'text' ? String(value ?? '').slice(0, 4000) : kind === 'link' ? siteLink(value) : siteFile(value);
+    if (kind !== 'text' && !v) throw new Bad(kind === 'link' ? 'Enter a link' : 'Upload a file');
+    db.prepare('INSERT INTO site_edits (kind, key, value) VALUES (?, ?, ?) ON CONFLICT (kind, key) DO UPDATE SET value = excluded.value').run(kind, key, v);
+  }
+  log(req, `${value === null ? 'Brought back' : 'Edited'} site ${kind === 'media' ? 'picture or video' : kind}: ${key.trim().slice(0, 80)}`);
+  res.json({ ok: true });
+}));
+
+const upload = multer({
+  storage: multer.diskStorage({ destination: FILES, filename: (_req, file, cb) => cb(null, `${newId('file')}${TYPES[file.mimetype]}`) }),
+  limits: { fileSize: 80 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => (TYPES[file.mimetype] ? cb(null, true) : cb(new Error('Use a JPG, PNG, WebP, GIF, MP4 or WebM file')))
+});
+site.post('/admin/files', upload.single('file'), route((req, res) => {
+  if (!req.file) throw new Bad('Choose a file');
+  res.status(201).json({ url: `/api/site/files/${req.file.filename}` });
+}));
+
+site.get('/admin/users', route((_req, res) => {
+  res.json({ users: db.prepare(`SELECT u.id, u.name, u.email, u.role, u.account_type AS accountType, u.suspended, u.created_at AS createdAt,
+    (SELECT COUNT(*) FROM campaigns c WHERE c.owner_id = u.id) AS campaigns, (SELECT COUNT(*) FROM submissions s WHERE s.user_id = u.id) AS clips,
+    (SELECT COALESCE(SUM(amount_cents), 0) / 100.0 FROM submissions s WHERE s.user_id = u.id AND s.status = 'approved') AS earned
+    FROM users u ORDER BY u.created_at DESC`).all().map((u) => ({ ...u, suspended: Boolean(u.suspended) })) });
+}));
+const otherUser = (req) => {
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!u) throw new Bad('Account not found', 404);
+  if (u.id === req.auth.user.id) throw new Bad('You cannot do this to your own account');
+  return u;
+};
+site.patch('/admin/users/:id', route((req, res) => {
+  const u = otherUser(req);
+  const { role, suspended, accountType } = req.body || {};
+  if (['admin', 'user'].includes(role) && role !== u.role) {
+    db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, u.id);
+    log(req, `${role === 'admin' ? 'Made' : 'Removed'} ${u.email} ${role === 'admin' ? 'an' : 'as'} admin`);
+  }
+  if (typeof suspended === 'boolean') {
+    db.prepare('UPDATE users SET suspended = ? WHERE id = ?').run(suspended ? 1 : 0, u.id);
+    if (suspended) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
+    log(req, `${suspended ? 'Blocked' : 'Unblocked'} ${u.email}`);
+  }
+  if (['creator', 'clipper'].includes(accountType)) db.prepare('UPDATE users SET account_type = ? WHERE id = ?').run(accountType, u.id);
+  res.json({ ok: true });
+}));
+site.post('/admin/users/:id/password', route((req, res) => {
+  const u = otherUser(req);
+  const password = crypto.randomBytes(9).toString('base64url');
+  db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hashPassword(password), Date.now(), u.id);
+  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
+  log(req, `Reset the password of ${u.email}`);
+  res.json({ password });
+}));
+
+site.post('/admin/notify', route((req, res) => {
+  const message = text(req.body?.text, 300);
+  const link = siteLink(req.body?.link);
+  if (!message) throw new Bad('Write a message');
+  const to = text(req.body?.to, 160).toLowerCase();
+  const rows = to === 'all' ? db.prepare('SELECT id FROM users WHERE suspended = 0').all()
+    : ['creator', 'clipper'].includes(to) ? db.prepare('SELECT id FROM users WHERE suspended = 0 AND account_type = ?').all(to)
+      : db.prepare('SELECT id FROM users WHERE email = ?').all(to);
+  if (!rows.length) throw new Bad('Nobody matches that');
+  rows.forEach((u) => notify(u.id, message, link));
+  log(req, `Sent a message to ${rows.length} ${rows.length === 1 ? 'person' : 'people'}: ${message.slice(0, 80)}`);
+  res.json({ sent: rows.length });
+}));
+
+site.get('/admin/log', route((_req, res) => res.json({ items: db.prepare('SELECT id, who, action, created_at AS createdAt FROM admin_log ORDER BY id DESC LIMIT 60').all() })));

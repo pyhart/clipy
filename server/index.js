@@ -42,11 +42,15 @@ import {
 } from './services/ffmpeg.js';
 import { enqueueRenderJob, getQueueStats, resumeInterruptedJobs } from './services/queue.js';
 import { market } from './market.js';
+import { signupsOpen, site } from './settings.js';
 import { getWhatsAppConfig, saveWhatsAppConfig } from './integrations/whatsapp.js';
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '5mb' }));
+// A proxy on this machine or private network (nginx, Docker) may say who the visitor is.
+app.set('trust proxy', 'loopback, uniquelocal');
+// Payment companies sign the exact bytes they send, so those are kept for the check.
+app.use(express.json({ limit: '5mb', verify: (req, _res, buf) => { if (req.url.startsWith('/api/webhooks/pay/')) req.rawBody = buf; } }));
 
 // Upload storage
 const storage = multer.diskStorage({
@@ -201,7 +205,9 @@ const AVATAR_COLORS = ['#13294b', '#1d3a66', '#1f56b8', '#a8823c', '#2c4a52', '#
 
 app.post('/api/auth/signup', (req, res) => {
   // The first account can always be created, so a new server is never locked out.
-  if (!CONFIG.signupsEnabled && db.prepare('SELECT 1 FROM users LIMIT 1').get()) {
+  // It also becomes the admin.
+  const first = !db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  if (!first && !signupsOpen()) {
     return res.status(403).json({ error: 'Sign ups are closed. Ask the admin for an account.' });
   }
   const name = String(req.body?.name || '').trim().slice(0, 80);
@@ -223,8 +229,8 @@ app.post('/api/auth/signup', (req, res) => {
   const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
   db.prepare(`
     INSERT INTO users (id, email, name, password_hash, role, avatar_color, account_type, created_at, updated_at)
-    VALUES (?, ?, ?, ?, 'user', ?, ?, ?, ?)
-  `).run(userId, email, name, hashPassword(password), color, accountType, now, now);
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(userId, email, name, hashPassword(password), first ? 'admin' : 'user', color, accountType, now, now);
 
   const ws = createWorkspaceForUser(userId, workspaceName);
   const sess = createSession(userId, ws.id);
@@ -239,6 +245,10 @@ app.post('/api/auth/signup', (req, res) => {
   });
 });
 
+// Ten wrong passwords from one place stop more tries for 15 minutes.
+const misses = new Map();
+setInterval(() => { for (const [k, m] of misses) if (m.until < Date.now()) misses.delete(k); }, 60000).unref();
+
 app.post('/api/auth/login', (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
@@ -247,9 +257,16 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  const key = `${email}|${req.ip}`;
+  const miss = misses.get(key);
+  if (miss?.n >= 10 && miss.until > Date.now()) return res.status(429).json({ error: 'Too many tries. Wait 15 minutes and try again.' });
   if (!row || !verifyPassword(password, row.password_hash)) {
+    misses.set(key, { n: (miss?.n || 0) + 1, until: Date.now() + 15 * 60000 });
     return res.status(401).json({ error: 'Invalid email or password' });
   }
+
+  misses.delete(key);
+  if (row.suspended) return res.status(403).json({ error: 'This account is blocked. Contact support.' });
 
   const workspaces = getUserWorkspaces(row.id);
   const activeWorkspace = workspaces[0] || createWorkspaceForUser(row.id, 'My videos');
@@ -324,6 +341,7 @@ app.post('/api/auth/password', requireAuth, (req, res) => {
 });
 
 /* ---------------- Marketplace ---------------- */
+app.use('/api', site);
 app.use('/api', market);
 
 /* ---------------- Workspaces ---------------- */
@@ -946,7 +964,11 @@ function getLanIp() {
   return null;
 }
 
-app.listen(CONFIG.port, CONFIG.host, async () => {
+app.listen(CONFIG.port, CONFIG.host, async (err) => {
+  if (err) {
+    console.error(err.code === 'EADDRINUSE' ? `Port ${CONFIG.port} is already used. Stop the other program first, or set PORT.` : err.message);
+    process.exit(1);
+  }
   const tools = await detectFfmpeg();
   const resumed = resumeInterruptedJobs();
   if (resumed) console.log(`Resumed ${resumed} interrupted render(s)`);

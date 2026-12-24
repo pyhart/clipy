@@ -4,6 +4,7 @@ import { Megaphone, Scissors } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Logo } from '../components/Logo.jsx';
 import { useTitle } from '../components/PageKit.jsx';
+import { site } from '../editable/site.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const STICKERS = [['tiktok', { left: '16%', top: '16%' }, 8], ['instagram', { left: '9%', top: '44%' }, -7], ['facebook', { left: '18%', top: '74%' }, 5], ['youtube', { right: '17%', top: '18%' }, -6], ['linkedin', { right: '9%', top: '46%' }, 8], ['pinterest', { right: '18%', top: '75%' }, -5]];
@@ -53,6 +54,7 @@ export function AuthPage({ mode = 'login' }) {
           <Link to="/"><Logo /></Link>
         </div>
 
+        {isSignup && !site.signups && <div className="auth-error" role="status">New accounts are closed right now.</div>}
         {error && <div className="auth-error" role="alert">{error}</div>}
 
         {isSignup && (

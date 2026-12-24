@@ -14,7 +14,7 @@ Clipy incorporates patterns, design references, and assets inspired by or derive
 
 - **Key** (`https://github.com/Reinhart-py/key.git`)
   - License: MIT
-  - Usage: Catalog-driven discovery (`AGENTS.md`, `CATALOG.json`), webhook HMAC-SHA256 signature verification pattern (`messaging/whatsapp/configs/webhook-verifier.ts`), and Heroicons reference.
+  - Usage: Catalog-driven discovery (`AGENTS.md`, `CATALOG.json`), webhook HMAC-SHA256 signature verification pattern (`messaging/whatsapp/configs/webhook-verifier.ts`), Stripe and Razorpay payment signature checks (`commerce/payment-gateways/examples/webhook-verification.ts`, used in `server/gateways.js`), and Heroicons reference.
 
 - **Appsmith** (`https://github.com/appsmithorg/appsmith.git`)
   - License: Apache License 2.0
@@ -36,6 +36,8 @@ Clipy incorporates patterns, design references, and assets inspired by or derive
 - **Express**: MIT
 - **Multer**: MIT
 - **Archiver**: MIT
+- **Framer Motion**: MIT
+- **Lenis**: MIT
 - **Lucide React**: ISC
 
 ## Fonts

@@ -70,8 +70,8 @@ export function SettingsPage() {
               <option value="creator">Get my videos clipped</option>
             </select>
           </div>
-          {accountType === 'clipper' && <div className="field">
-            <label htmlFor="set-pay">How creators can pay you</label>
+          {(accountType === 'clipper' || user?.role === 'admin') && <div className="field">
+            <label htmlFor="set-pay">How should we pay you?</label>
             <input id="set-pay" className="input" maxLength={200} placeholder="PayPal: name@example.com" value={payoutNote} onChange={(e) => setPayoutNote(e.target.value)} />
           </div>}
           {accountType === 'clipper' && <div className="grid-3">
