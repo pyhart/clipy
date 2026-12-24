@@ -330,6 +330,30 @@ function SubmitClip({ c, done }) {
   );
 }
 
+/* Verified views split by app, from the approved clips. Owners and admins see it. */
+function ViewsByApp({ subs }) {
+  const by = {};
+  for (const sub of subs) if (sub.status === 'approved' && sub.views > 0) by[sub.platform] = (by[sub.platform] || 0) + sub.views;
+  const rows = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return null;
+  const total = rows.reduce((n, [, v]) => n + v, 0);
+  const max = rows[0][1];
+  return (
+    <section className="panel">
+      <div className="panel-head"><h2>Views by app</h2><b className="vba-total">{views(total)} verified</b></div>
+      <div className="panel-body stack vba" style={{ gap: 14 }}>
+        {rows.map(([slug, v]) => { const pf = platform(slug); return (
+          <div className="vba-row" key={slug}>
+            <span className="vba-app">{pf?.icon && <img src={pf.icon} alt="" />}{pf?.name || slug}</span>
+            <span className="vba-bar"><i style={{ width: `${Math.max(5, Math.round((v / max) * 100))}%` }} /></span>
+            <b className="vba-n">{views(v)}</b>
+          </div>
+        ); })}
+      </div>
+    </section>
+  );
+}
+
 export function CampaignPage() {
   const { id } = useParams();
   const { push } = useToast();
@@ -369,6 +393,7 @@ export function CampaignPage() {
       {c.mine ? <>{checking && c.due && <div className="mk-alert" role="status"><Wallet size={20} /><span>Thank you. We are checking your payment.</span></div>}<PayPanel c={c} methods={payMethods} gateways={gateways} done={load} /></> : review && c.due && <div className="mk-alert"><Wallet size={20} /><span>Waiting for a payment of {money(c.due.amount)}.</span><Link className="btn btn-primary btn-sm" to="/app/admin/money/payments">Open payments</Link></div>}
       {review && c.status === 'ended' && c.budget > c.spent && <div className="mk-alert"><Wallet size={20} /><span>{c.pending ? 'Answer the clips that are waiting. Then the unused budget goes back to the creator.' : `${money(c.budget - c.spent)} was not used and will be sent back.`}</span></div>}
       <Kpis items={[['Per 1,000 views', money(c.rate)], ['Fewest views to get paid', c.minViews ? views(c.minViews) : 'Any'], ['Most one clip can earn', c.maxPayout ? money(c.maxPayout) : 'No limit'], review ? ['Views so far', views(c.views)] : ['Clips sent', views(c.clips)]]} />
+      {review && <ViewsByApp subs={subs} />}
       {!c.mine && !(review && c.status !== 'active') && (c.status === 'active' && !full ? <SubmitClip c={c} done={load} /> : <p className="mk-note">This campaign is not taking new clips.</p>)}
       <section className="panel">
         <div className="panel-head"><h2>{review ? 'Clips from clippers' : 'Your clips here'}</h2></div>
