@@ -238,7 +238,9 @@ export const ContactPage = settingsPage(({ start, locked, save, busy }) => {
       <Panel title="Support email"><form className="panel-body stack" style={{ gap: 16 }} onSubmit={submit(['supportEmail'])}>
         <Field id="s-mail" label="Messages from the help page go here" type="email" {...f('supportEmail')} /><Save busy={busy} />
       </form></Panel>
-      <Panel title="Sign ups"><div className="panel-body stack" style={{ gap: 16 }}>
+      <Panel title="Home page and sign ups"><div className="panel-body stack" style={{ gap: 16 }}>
+        <Toggle label="Show the campaign example on the home page" on={s.homeShowcase} set={async (homeShowcase) => { set('homeShowcase', homeShowcase); if (!await save({ homeShowcase }, homeShowcase ? 'Home page example is on' : 'Home page example is off')) set('homeShowcase', !homeShowcase); }} />
+        <p className="mk-small">Turn this off while the site is new and has few campaigns.</p>
         {locked ? <p className="ts-text">Sign ups are turned off in the server settings.</p> : <><Toggle label="New people can sign up" on={s.signups} set={async (signups) => { set('signups', signups); if (!await save({ signups }, signups ? 'Sign ups are open' : 'Sign ups are closed')) set('signups', !signups); }} /><p className="mk-small">People who already have an account can always log in.</p></>}
       </div></Panel>
     </Pair>

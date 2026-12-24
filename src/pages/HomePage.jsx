@@ -13,6 +13,7 @@ import { PLATFORMS, feeText } from '../data/site.js';
 import { money, views } from '../lib/format.js';
 import { site } from '../editable/site.js';
 import { CampaignCard, useApi } from './MarketPages.jsx';
+import { Avatar } from '../components/Avatar.jsx';
 
 const ROTATING_AUDIENCE = ['podcasters.', 'streamers.', 'clippers.'];
 const SIDES = {
@@ -113,6 +114,59 @@ const Switch = ({ value, set, options, id }) => (
   </div>
 );
 
+const JOINERS = [
+  ['Daily Clips', '@dailyclips', '1.2M', '#0a6bef'],
+  ['Cut Master', '@cutmaster', '860K', '#8b5cf6'],
+  ['Viral Bits', '@viralbits', '540K', '#ec4899'],
+  ['Night Owl', '@nightowl', '2.4M', '#f59e0b']
+];
+const BUILD_APPS = ['tiktok', 'instagram', 'youtube'];
+const SHOW_VIEWS = [['tiktok', 1180000], ['youtube', 760000], ['instagram', 460000]];
+const LIFE_STEPS = [
+  ['Set up your campaign', 'Add your videos, a few rules and a budget. You pay once, up front.'],
+  ['Clippers join', 'Many clippers pick it up and post on their own accounts.'],
+  ['Posts go live', 'Your best moments reach feeds far past your own.'],
+  ['Pay for real views', 'You only pay for the verified views the clips bring.']
+];
+
+/* A made-up campaign shown as an example, so brands can see the whole thing at a glance. */
+function Showcase() {
+  const totalViews = SHOW_VIEWS.reduce((n, [, v]) => n + v, 0);
+  const maxView = Math.max(...SHOW_VIEWS.map(([, v]) => v));
+  return (
+    <section className="po-sec"><div className="po-wrap">
+      <Reveal><h2 className="po-sec-h">See a campaign <span className="accent">come to life</span></h2></Reveal>
+      <div className="sh-grid">
+        <Reveal className="sh-card">
+          <span className="sh-tag">1. Set it up</span>
+          <h3 className="sh-h">New campaign</h3>
+          <div className="sh-field"><span>Campaign</span><b>Clip my podcast</b></div>
+          <div className="sh-two"><div className="sh-field"><span>Budget</span><b>{money(5000)}</b></div><div className="sh-field"><span>Per 1,000 views</span><b>{money(3)}</b></div></div>
+          <div className="sh-chips">{BUILD_APPS.map((slug) => { const pf = PLATFORMS.find((p) => p.slug === slug); return <span key={slug} className="sh-chip"><img src={pf.icon} alt="" width="16" height="16" />{pf.name}</span>; })}</div>
+          <span className="sh-launch">Launch campaign</span>
+        </Reveal>
+        <Reveal className="sh-card" delay={0.08}>
+          <span className="sh-tag">2. Clippers join</span>
+          <ul className="sh-join">{JOINERS.map(([name, handle, followers, color]) => (
+            <li key={handle}><Avatar name={name} color={color} size={38} /><span className="sh-who"><b>{name}</b><small>{handle} · {followers} followers</small></span><em>Joined</em></li>
+          ))}</ul>
+        </Reveal>
+        <Reveal className="sh-card sh-live" delay={0.16}>
+          <span className="sh-tag">3. Watch it work</span>
+          <div className="sh-big"><small>Verified views</small><b>{views(totalViews)}</b></div>
+          <div className="sh-kpis"><div><small>Posts live</small><b>128</b></div><div><small>Spent</small><b>{money(3480)}</b></div><div><small>Payouts sent</small><b>{money(2900)}</b></div></div>
+          <div className="sh-bars">{SHOW_VIEWS.map(([slug, v]) => { const pf = PLATFORMS.find((p) => p.slug === slug); return (
+            <div className="vba-row" key={slug}><span className="vba-app"><img src={pf.icon} alt="" />{pf.name}</span><span className="vba-bar"><i style={{ width: `${Math.round((v / maxView) * 100)}%` }} /></span><b className="vba-n">{views(v)}</b></div>
+          ); })}</div>
+        </Reveal>
+      </div>
+      <Reveal><ol className="sh-steps">{LIFE_STEPS.map(([title, text], i) => (
+        <li key={title}><i>{i + 1}</i><b>{title}</b><span>{text}</span></li>
+      ))}</ol></Reveal>
+    </div></section>
+  );
+}
+
 export function HomePage() {
   const { user } = useAuth();
   const [side, setSide] = useState('clipper');
@@ -141,6 +195,8 @@ export function HomePage() {
       </div></section>
 
       <LiveCampaigns user={user} />
+
+      {site.homeShowcase && <Showcase />}
 
       <section className="po-sec"><div className="po-wrap">
         <Reveal><h2 className="po-sec-h"><span className="po-rot-line"><span>Made for</span><AudienceRotator /></span></h2></Reveal>

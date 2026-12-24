@@ -40,7 +40,7 @@ export const log = (req, action) => db.prepare('INSERT INTO admin_log (who, acti
 const DEFAULTS = {
   brand: 'Clipy', logo: '', icon: '', tagline: '', description: '', shareImage: '', supportEmail: '', signups: true,
   social: { instagram: '', tiktok: '', youtube: '', x: '', facebook: '', linkedin: '' }, terms: '', privacy: '',
-  feePercent: 0, minPayout: 10, minBudget: 1, payMethods: [],
+  feePercent: 0, minPayout: 10, minBudget: 1, payMethods: [], homeShowcase: true,
   banner: { on: true, style: 'christmas', color: '', tag: 'Christmas', text: 'Get paid to clip', extra: 'this holiday', button: 'Find campaigns', link: '/campaigns', ends: '2027-01-01' },
   popup: { on: false, title: '', text: '', image: '', button: '', link: '', ends: '' }
 };
@@ -66,7 +66,7 @@ const shape = (rules) => (v, old) => Object.fromEntries(Object.entries(rules).ma
 const CLEAN = {
   brand: (v) => text(v, 30) || 'Clipy', logo: siteFile, icon: siteFile, shareImage: siteFile, tagline: str(70), description: str(200), terms: str(60000), privacy: str(60000),
   social: shape(Object.fromEntries(Object.keys(DEFAULTS.social).map((k) => [k, siteLink]))), supportEmail: str(120), signups: Boolean,
-  feePercent: amount('The fee', 0, 90), minPayout: amount('The smallest payout', 0.01, 10000), minBudget: amount('The smallest budget', 1, 100000),
+  feePercent: amount('The fee', 0, 90), minPayout: amount('The smallest payout', 0.01, 10000), minBudget: amount('The smallest budget', 1, 100000), homeShowcase: Boolean,
   payMethods: (v) => (Array.isArray(v) ? v : []).slice(0, 10).map((m) => ({ name: text(m?.name, 60), details: text(m?.details, 600), link: siteLink(m?.link) })).filter((m) => m.name),
   banner: shape({ on: Boolean, style: (v) => (['christmas', 'snow', 'party', 'plain'].includes(v) ? v : 'plain'), color, tag: str(30), text: str(80), extra: str(60), button: str(30), link: siteLink, ends: day }),
   popup: shape({ on: Boolean, title: str(80), text: str(400), image: siteFile, button: str(30), link: siteLink, ends: day })
@@ -154,7 +154,7 @@ site.put('/admin/settings', route(async (req, res) => {
   const next = Object.entries(req.body || {}).filter(([k]) => Object.hasOwn(CLEAN, k)).map(([k, v]) => [k, CLEAN[k](v, old[k])]);
   if (!next.length) throw new Bad('Nothing to save');
   for (const [k, v] of next) await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(k, JSON.stringify(v));
-  const names = { feePercent: `fee to ${(await getSettings()).feePercent}%`, payMethods: 'ways to pay', banner: 'top bar', popup: 'pop-up', minPayout: 'smallest payout', minBudget: 'smallest budget', supportEmail: 'support email', signups: 'sign ups', brand: 'name', logo: 'logo', icon: 'browser icon', tagline: 'tab title', description: 'search text', shareImage: 'share picture', social: 'social links', terms: 'terms', privacy: 'privacy page' };
+  const names = { feePercent: `fee to ${(await getSettings()).feePercent}%`, payMethods: 'ways to pay', banner: 'top bar', popup: 'pop-up', minPayout: 'smallest payout', minBudget: 'smallest budget', supportEmail: 'support email', signups: 'sign ups', homeShowcase: 'home page example', brand: 'name', logo: 'logo', icon: 'browser icon', tagline: 'tab title', description: 'search text', shareImage: 'share picture', social: 'social links', terms: 'terms', privacy: 'privacy page' };
   await log(req, `Changed ${next.map(([k]) => names[k]).join(', ')}`);
   res.json({ settings: await getSettings() });
 }));
