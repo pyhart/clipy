@@ -42,7 +42,9 @@ const DEFAULTS = {
   social: { instagram: '', tiktok: '', youtube: '', x: '', facebook: '', linkedin: '' }, terms: '', privacy: '',
   feePercent: 0, minPayout: 10, minBudget: 1, payMethods: [], homeShowcase: true,
   showcase: {
+    heading: 'See a campaign', headingAccent: 'come to life',
     title: 'Clip my podcast', budget: 5000, rate: 3, postsLive: 128, spent: 3480, payouts: 2900,
+    steps: [{ title: 'Set up your campaign', text: 'Add your videos, a few rules and a budget. You pay once, up front.' }, { title: 'Clippers join', text: 'Many clippers pick it up and post on their own accounts.' }, { title: 'Posts go live', text: 'Your best moments reach feeds far past your own.' }, { title: 'Pay for real views', text: 'You only pay for the verified views the clips bring.' }],
     joiners: [{ name: 'Daily Clips', handle: '@dailyclips', followers: '1.2M' }, { name: 'Cut Master', handle: '@cutmaster', followers: '860K' }, { name: 'Viral Bits', handle: '@viralbits', followers: '540K' }, { name: 'Night Owl', handle: '@nightowl', followers: '2.4M' }],
     apps: [{ app: 'tiktok', views: 1180000 }, { app: 'youtube', views: 760000 }, { app: 'instagram', views: 460000 }]
   },
@@ -74,7 +76,9 @@ const CLEAN = {
   social: shape(Object.fromEntries(Object.keys(DEFAULTS.social).map((k) => [k, siteLink]))), supportEmail: str(120), signups: Boolean,
   feePercent: amount('The fee', 0, 90), minPayout: amount('The smallest payout', 0.01, 10000), minBudget: amount('The smallest budget', 1, 100000), homeShowcase: Boolean,
   showcase: shape({
+    heading: str(80), headingAccent: str(80),
     title: str(60), budget: amount('Budget', 0, 100000000), rate: amount('Rate', 0, 100000), postsLive: whole(100000000), spent: amount('Spent', 0, 100000000), payouts: amount('Payouts', 0, 100000000),
+    steps: (v) => (Array.isArray(v) ? v : []).slice(0, 6).map((st) => ({ title: text(st?.title, 60), text: text(st?.text, 200) })).filter((st) => st.title),
     joiners: (v) => (Array.isArray(v) ? v : []).slice(0, 6).map((j) => ({ name: text(j?.name, 40), handle: text(j?.handle, 40), followers: text(j?.followers, 20) })).filter((j) => j.name),
     apps: (v) => (Array.isArray(v) ? v : []).slice(0, 6).map((a) => ({ app: text(a?.app, 20), views: whole(1000000000000)(a?.views) })).filter((a) => a.app)
   }),

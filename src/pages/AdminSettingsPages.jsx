@@ -249,7 +249,7 @@ export const ContactPage = settingsPage(({ start, locked, save, busy }) => {
 const SHOW_APPS = PLATFORMS.map((p) => p.slug);
 export const ShowcasePage = settingsPage(({ start, save, busy }) => {
   const [on, setOn] = useState(start.homeShowcase);
-  const [sc, setSc] = useState(() => ({ joiners: [], apps: [], ...start.showcase }));
+  const [sc, setSc] = useState(() => ({ joiners: [], apps: [], steps: [], ...start.showcase }));
   const upd = (k, v) => setSc((x) => ({ ...x, [k]: v }));
   const num = (k) => ({ type: 'number', value: sc[k], onChange: (e) => upd(k, e.target.value === '' ? '' : Number(e.target.value)) });
   const txt = (k) => ({ value: sc[k] ?? '', onChange: (e) => upd(k, e.target.value) });
@@ -262,6 +262,7 @@ export const ShowcasePage = settingsPage(({ start, save, busy }) => {
     <form onSubmit={submit} className="stack" style={{ gap: 20 }}>
       <Panel title="The campaign" side={<Toggle label="Show it on the home page" on={on} set={toggle} />}><div className="panel-body stack" style={{ gap: 16 }}>
         <p className="mk-small">A make-believe campaign on the home page, so brands can picture the whole thing. Turn it off while the site is new and has few real campaigns.</p>
+        <div className="grid-2"><Field id="sc-heading" label="Heading" maxLength={80} {...txt('heading')} /><Field id="sc-haccent" label="Heading, coloured part" maxLength={80} {...txt('headingAccent')} /></div>
         <Field id="sc-title" label="Campaign name" maxLength={60} {...txt('title')} />
         <div className="grid-2"><Field id="sc-budget" label="Budget" min={0} {...num('budget')} /><Field id="sc-rate" label="Pay per 1,000 views" min={0} {...num('rate')} /></div>
       </div></Panel>
@@ -284,6 +285,15 @@ export const ShowcasePage = settingsPage(({ start, save, busy }) => {
         ))}
         {sc.apps.length < 6 && <div><button type="button" className="btn btn-secondary btn-sm" onClick={() => add('apps', { app: SHOW_APPS[0], views: 0 })}><Plus size={15} />Add an app</button></div>}
         <div className="grid-3"><Field id="sc-posts" label="Posts live" min={0} {...num('postsLive')} /><Field id="sc-spent" label="Spent" min={0} {...num('spent')} /><Field id="sc-payouts" label="Payouts sent" min={0} {...num('payouts')} /></div>
+      </div></Panel>
+      <Panel title="The four steps"><div className="panel-body stack" style={{ gap: 14 }}>
+        {sc.steps.map((st, i) => (
+          <div className="grid-2 row-end" key={i}>
+            <Field id={`st-title-${i}`} label="Step" maxLength={60} value={st.title} onChange={(e) => row('steps', i, 'title', e.target.value)} />
+            <div className="row-wrap"><Field id={`st-text-${i}`} label="What happens"><textarea id={`st-text-${i}`} className="textarea" rows={2} maxLength={200} value={st.text} onChange={(e) => row('steps', i, 'text', e.target.value)} /></Field><button type="button" className="btn btn-secondary btn-sm" onClick={() => del('steps', i)}>Remove</button></div>
+          </div>
+        ))}
+        {sc.steps.length < 6 && <div><button type="button" className="btn btn-secondary btn-sm" onClick={() => add('steps', { title: '', text: '' })}><Plus size={15} />Add a step</button></div>}
       </div></Panel>
       <Save busy={busy}>Save example</Save>
     </form>

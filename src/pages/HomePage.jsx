@@ -123,6 +123,8 @@ const LIFE_STEPS = [
 ];
 /* Used until the saved example loads, and if an admin empties it. */
 const SHOW_FALLBACK = {
+  heading: 'See a campaign', headingAccent: 'come to life',
+  steps: LIFE_STEPS.map(([title, text]) => ({ title, text })),
   title: 'Clip my podcast', budget: 5000, rate: 3, postsLive: 128, spent: 3480, payouts: 2900,
   joiners: [{ name: 'Daily Clips', handle: '@dailyclips', followers: '1.2M' }, { name: 'Cut Master', handle: '@cutmaster', followers: '860K' }, { name: 'Viral Bits', handle: '@viralbits', followers: '540K' }, { name: 'Night Owl', handle: '@nightowl', followers: '2.4M' }],
   apps: [{ app: 'tiktok', views: 1180000 }, { app: 'youtube', views: 760000 }, { app: 'instagram', views: 460000 }]
@@ -133,11 +135,12 @@ function Showcase() {
   const d = site.showcase && Array.isArray(site.showcase.apps) && site.showcase.apps.length ? site.showcase : SHOW_FALLBACK;
   const apps = d.apps.filter((a) => PLATFORMS.some((p) => p.slug === a.app));
   const joiners = (d.joiners || []).length ? d.joiners : SHOW_FALLBACK.joiners;
+  const steps = (d.steps || []).length ? d.steps : SHOW_FALLBACK.steps;
   const totalViews = apps.reduce((n, a) => n + a.views, 0);
   const maxView = Math.max(1, ...apps.map((a) => a.views));
   return (
     <section className="po-sec"><div className="po-wrap">
-      <Reveal><h2 className="po-sec-h">See a campaign <span className="accent">come to life</span></h2></Reveal>
+      <Reveal><h2 className="po-sec-h">{d.heading || SHOW_FALLBACK.heading}{d.headingAccent ? <> <span className="accent">{d.headingAccent}</span></> : null}</h2></Reveal>
       <div className="sh-grid">
         <Reveal className="sh-card">
           <span className="sh-tag">1. Set it up</span>
@@ -162,8 +165,8 @@ function Showcase() {
           ); })}</div>
         </Reveal>
       </div>
-      <Reveal><ol className="sh-steps">{LIFE_STEPS.map(([title, text], i) => (
-        <li key={title}><i>{i + 1}</i><b>{title}</b><span>{text}</span></li>
+      <Reveal><ol className="sh-steps">{steps.map((st, i) => (
+        <li key={i}><i>{i + 1}</i><b>{st.title}</b><span>{st.text}</span></li>
       ))}</ol></Reveal>
     </div></section>
   );
