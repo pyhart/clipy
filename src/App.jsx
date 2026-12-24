@@ -41,7 +41,7 @@ const ADMIN = [
   ...pages(admin, [['money', 'AdminMoneyPage'], ['money/payments', 'PaymentsPage'], ['money/payouts', 'PayoutsPage'], ['money/refunds', 'RefundsPage'], ['money/waiting', 'WaitingPage'], ['money/history', 'MoneyHistoryPage'],
     ['campaigns', 'AdminCampaignsPage'], ['people', 'AdminPeoplePage'], ['people/:id', 'AdminPersonPage'], ['support', 'AdminSupportPage']]),
   ...pages(setup, [['money/fee', 'FeePage'], ['money/ways', 'WaysPage'], ['money/ways/:way', 'WayPage'], ['messages', 'AdminMessagesPage'], ['messages/bar', 'BarPage'], ['messages/popup', 'PopupPage'], ['messages/send', 'SendPage'],
-    ['settings/brand', 'BrandPage'], ['settings/contact', 'ContactPage'], ['settings/email', 'EmailPage'], ['settings/google', 'GooglePage'], ['settings/social', 'SocialPage'], ['settings/legal', 'LegalTextPage']])
+    ['settings/brand', 'BrandPage'], ['settings/contact', 'ContactPage'], ['settings/home', 'ShowcasePage'], ['settings/email', 'EmailPage'], ['settings/google', 'GooglePage'], ['settings/social', 'SocialPage'], ['settings/legal', 'LegalTextPage']])
 ];
 const OWN = pages(own, [['profile', 'ProfilePage'], ['pay', 'PayPage'], ['login', 'LoginPage'], ['safety', 'SafetyPage']]);
 const SiteEditorPage = pick(() => import('./pages/SiteEditorPage.jsx'), 'SiteEditorPage');

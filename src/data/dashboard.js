@@ -42,6 +42,7 @@ export const PAGES = [
   { to: S, title: 'Settings', Icon: Settings },
   { to: `${A}/settings/brand`, title: 'Name and logo', Icon: Image, up: S, for: admin },
   { to: `${A}/settings/contact`, title: 'Support and sign ups', Icon: AtSign, up: S, for: admin },
+  { to: `${A}/settings/home`, title: 'Home page example', Icon: Megaphone, up: S, for: admin },
   { to: `${A}/settings/email`, title: 'Email', Icon: Mail, up: S, for: admin },
   { to: `${A}/settings/google`, title: 'Google and sharing', Icon: Globe, up: S, for: admin },
   { to: `${A}/settings/social`, title: 'Social links', Icon: Share2, up: S, for: admin },

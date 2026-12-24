@@ -114,25 +114,27 @@ const Switch = ({ value, set, options, id }) => (
   </div>
 );
 
-const JOINERS = [
-  ['Daily Clips', '@dailyclips', '1.2M', '#0a6bef'],
-  ['Cut Master', '@cutmaster', '860K', '#8b5cf6'],
-  ['Viral Bits', '@viralbits', '540K', '#ec4899'],
-  ['Night Owl', '@nightowl', '2.4M', '#f59e0b']
-];
-const BUILD_APPS = ['tiktok', 'instagram', 'youtube'];
-const SHOW_VIEWS = [['tiktok', 1180000], ['youtube', 760000], ['instagram', 460000]];
+const SHOW_COLORS = ['#0a6bef', '#8b5cf6', '#ec4899', '#f59e0b', '#14b8a6', '#ef4444'];
 const LIFE_STEPS = [
   ['Set up your campaign', 'Add your videos, a few rules and a budget. You pay once, up front.'],
   ['Clippers join', 'Many clippers pick it up and post on their own accounts.'],
   ['Posts go live', 'Your best moments reach feeds far past your own.'],
   ['Pay for real views', 'You only pay for the verified views the clips bring.']
 ];
+/* Used until the saved example loads, and if an admin empties it. */
+const SHOW_FALLBACK = {
+  title: 'Clip my podcast', budget: 5000, rate: 3, postsLive: 128, spent: 3480, payouts: 2900,
+  joiners: [{ name: 'Daily Clips', handle: '@dailyclips', followers: '1.2M' }, { name: 'Cut Master', handle: '@cutmaster', followers: '860K' }, { name: 'Viral Bits', handle: '@viralbits', followers: '540K' }, { name: 'Night Owl', handle: '@nightowl', followers: '2.4M' }],
+  apps: [{ app: 'tiktok', views: 1180000 }, { app: 'youtube', views: 760000 }, { app: 'instagram', views: 460000 }]
+};
 
-/* A made-up campaign shown as an example, so brands can see the whole thing at a glance. */
+/* A made-up campaign shown as an example, so brands can see the whole thing at a glance. Admins edit it in Settings. */
 function Showcase() {
-  const totalViews = SHOW_VIEWS.reduce((n, [, v]) => n + v, 0);
-  const maxView = Math.max(...SHOW_VIEWS.map(([, v]) => v));
+  const d = site.showcase && Array.isArray(site.showcase.apps) && site.showcase.apps.length ? site.showcase : SHOW_FALLBACK;
+  const apps = d.apps.filter((a) => PLATFORMS.some((p) => p.slug === a.app));
+  const joiners = (d.joiners || []).length ? d.joiners : SHOW_FALLBACK.joiners;
+  const totalViews = apps.reduce((n, a) => n + a.views, 0);
+  const maxView = Math.max(1, ...apps.map((a) => a.views));
   return (
     <section className="po-sec"><div className="po-wrap">
       <Reveal><h2 className="po-sec-h">See a campaign <span className="accent">come to life</span></h2></Reveal>
@@ -140,23 +142,23 @@ function Showcase() {
         <Reveal className="sh-card">
           <span className="sh-tag">1. Set it up</span>
           <h3 className="sh-h">New campaign</h3>
-          <div className="sh-field"><span>Campaign</span><b>Clip my podcast</b></div>
-          <div className="sh-two"><div className="sh-field"><span>Budget</span><b>{money(5000)}</b></div><div className="sh-field"><span>Per 1,000 views</span><b>{money(3)}</b></div></div>
-          <div className="sh-chips">{BUILD_APPS.map((slug) => { const pf = PLATFORMS.find((p) => p.slug === slug); return <span key={slug} className="sh-chip"><img src={pf.icon} alt="" width="16" height="16" />{pf.name}</span>; })}</div>
+          <div className="sh-field"><span>Campaign</span><b>{d.title}</b></div>
+          <div className="sh-two"><div className="sh-field"><span>Budget</span><b>{money(d.budget)}</b></div><div className="sh-field"><span>Per 1,000 views</span><b>{money(d.rate)}</b></div></div>
+          <div className="sh-chips">{apps.map((a) => { const pf = PLATFORMS.find((p) => p.slug === a.app); return <span key={a.app} className="sh-chip"><img src={pf.icon} alt="" width="16" height="16" />{pf.name}</span>; })}</div>
           <span className="sh-launch">Launch campaign</span>
         </Reveal>
         <Reveal className="sh-card" delay={0.08}>
           <span className="sh-tag">2. Clippers join</span>
-          <ul className="sh-join">{JOINERS.map(([name, handle, followers, color]) => (
-            <li key={handle}><Avatar name={name} color={color} size={38} /><span className="sh-who"><b>{name}</b><small>{handle} · {followers} followers</small></span><em>Joined</em></li>
+          <ul className="sh-join">{joiners.map((j, i) => (
+            <li key={j.handle || j.name}><Avatar name={j.name} color={SHOW_COLORS[i % SHOW_COLORS.length]} size={38} /><span className="sh-who"><b>{j.name}</b><small>{j.handle}{j.followers ? ` \u00b7 ${j.followers} followers` : ''}</small></span><em>Joined</em></li>
           ))}</ul>
         </Reveal>
         <Reveal className="sh-card sh-live" delay={0.16}>
           <span className="sh-tag">3. Watch it work</span>
           <div className="sh-big"><small>Verified views</small><b>{views(totalViews)}</b></div>
-          <div className="sh-kpis"><div><small>Posts live</small><b>128</b></div><div><small>Spent</small><b>{money(3480)}</b></div><div><small>Payouts sent</small><b>{money(2900)}</b></div></div>
-          <div className="sh-bars">{SHOW_VIEWS.map(([slug, v]) => { const pf = PLATFORMS.find((p) => p.slug === slug); return (
-            <div className="vba-row" key={slug}><span className="vba-app"><img src={pf.icon} alt="" />{pf.name}</span><span className="vba-bar"><i style={{ width: `${Math.round((v / maxView) * 100)}%` }} /></span><b className="vba-n">{views(v)}</b></div>
+          <div className="sh-kpis"><div><small>Posts live</small><b>{views(d.postsLive)}</b></div><div><small>Spent</small><b>{money(d.spent)}</b></div><div><small>Payouts sent</small><b>{money(d.payouts)}</b></div></div>
+          <div className="sh-bars">{apps.map((a) => { const pf = PLATFORMS.find((p) => p.slug === a.app); return (
+            <div className="vba-row" key={a.app}><span className="vba-app"><img src={pf.icon} alt="" />{pf.name}</span><span className="vba-bar"><i style={{ width: `${Math.round((a.views / maxView) * 100)}%` }} /></span><b className="vba-n">{views(a.views)}</b></div>
           ); })}</div>
         </Reveal>
       </div>

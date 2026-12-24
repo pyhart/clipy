@@ -7,6 +7,7 @@ import { PopCard, PromoBar, SOCIAL } from '../components/PublicLayout.jsx';
 import { Group, Pair, Tiles } from '../components/Tiles.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { running, site } from '../editable/site.js';
+import { PLATFORMS } from '../data/site.js';
 import { Empty, State, useApi } from './MarketPages.jsx';
 import { Field, FilePick, Panel, Toggle, Wait, useAct } from './AdminPages.jsx';
 
@@ -238,12 +239,54 @@ export const ContactPage = settingsPage(({ start, locked, save, busy }) => {
       <Panel title="Support email"><form className="panel-body stack" style={{ gap: 16 }} onSubmit={submit(['supportEmail'])}>
         <Field id="s-mail" label="Messages from the help page go here" type="email" {...f('supportEmail')} /><Save busy={busy} />
       </form></Panel>
-      <Panel title="Home page and sign ups"><div className="panel-body stack" style={{ gap: 16 }}>
-        <Toggle label="Show the campaign example on the home page" on={s.homeShowcase} set={async (homeShowcase) => { set('homeShowcase', homeShowcase); if (!await save({ homeShowcase }, homeShowcase ? 'Home page example is on' : 'Home page example is off')) set('homeShowcase', !homeShowcase); }} />
-        <p className="mk-small">Turn this off while the site is new and has few campaigns.</p>
+      <Panel title="Sign ups"><div className="panel-body stack" style={{ gap: 16 }}>
         {locked ? <p className="ts-text">Sign ups are turned off in the server settings.</p> : <><Toggle label="New people can sign up" on={s.signups} set={async (signups) => { set('signups', signups); if (!await save({ signups }, signups ? 'Sign ups are open' : 'Sign ups are closed')) set('signups', !signups); }} /><p className="mk-small">People who already have an account can always log in.</p></>}
       </div></Panel>
     </Pair>
+  );
+});
+/* Edits the make-believe campaign shown on the home page. */
+const SHOW_APPS = PLATFORMS.map((p) => p.slug);
+export const ShowcasePage = settingsPage(({ start, save, busy }) => {
+  const [on, setOn] = useState(start.homeShowcase);
+  const [sc, setSc] = useState(() => ({ joiners: [], apps: [], ...start.showcase }));
+  const upd = (k, v) => setSc((x) => ({ ...x, [k]: v }));
+  const num = (k) => ({ type: 'number', value: sc[k], onChange: (e) => upd(k, e.target.value === '' ? '' : Number(e.target.value)) });
+  const txt = (k) => ({ value: sc[k] ?? '', onChange: (e) => upd(k, e.target.value) });
+  const row = (list, i, k, v) => upd(list, sc[list].map((r, n) => (n === i ? { ...r, [k]: v } : r)));
+  const add = (list, blank) => upd(list, [...sc[list], blank]);
+  const del = (list, i) => upd(list, sc[list].filter((_, n) => n !== i));
+  const toggle = async (v) => { setOn(v); if (!await save({ homeShowcase: v }, v ? 'The example is showing' : 'The example is hidden')) setOn(!v); };
+  const submit = (e) => { e.preventDefault(); save({ showcase: sc }, 'Example saved'); };
+  return (
+    <form onSubmit={submit} className="stack" style={{ gap: 20 }}>
+      <Panel title="The campaign" side={<Toggle label="Show it on the home page" on={on} set={toggle} />}><div className="panel-body stack" style={{ gap: 16 }}>
+        <p className="mk-small">A make-believe campaign on the home page, so brands can picture the whole thing. Turn it off while the site is new and has few real campaigns.</p>
+        <Field id="sc-title" label="Campaign name" maxLength={60} {...txt('title')} />
+        <div className="grid-2"><Field id="sc-budget" label="Budget" min={0} {...num('budget')} /><Field id="sc-rate" label="Pay per 1,000 views" min={0} {...num('rate')} /></div>
+      </div></Panel>
+      <Panel title="Clippers who joined"><div className="panel-body stack" style={{ gap: 14 }}>
+        {sc.joiners.map((j, i) => (
+          <div className="grid-3 row-end" key={i}>
+            <Field id={`j-name-${i}`} label="Name" maxLength={40} value={j.name} onChange={(e) => row('joiners', i, 'name', e.target.value)} />
+            <Field id={`j-handle-${i}`} label="Handle" maxLength={40} value={j.handle} onChange={(e) => row('joiners', i, 'handle', e.target.value)} />
+            <div className="row-wrap"><Field id={`j-foll-${i}`} label="Followers" maxLength={20} value={j.followers} onChange={(e) => row('joiners', i, 'followers', e.target.value)} /><button type="button" className="btn btn-secondary btn-sm" onClick={() => del('joiners', i)}>Remove</button></div>
+          </div>
+        ))}
+        {sc.joiners.length < 6 && <div><button type="button" className="btn btn-secondary btn-sm" onClick={() => add('joiners', { name: '', handle: '', followers: '' })}><Plus size={15} />Add a clipper</button></div>}
+      </div></Panel>
+      <Panel title="Views and totals"><div className="panel-body stack" style={{ gap: 14 }}>
+        {sc.apps.map((a, i) => (
+          <div className="grid-2 row-end" key={i}>
+            <Field id={`a-app-${i}`} label="App"><select id={`a-app-${i}`} className="select" value={a.app} onChange={(e) => row('apps', i, 'app', e.target.value)}>{SHOW_APPS.map((slug) => <option key={slug} value={slug}>{PLATFORMS.find((p) => p.slug === slug).name}</option>)}</select></Field>
+            <div className="row-wrap"><Field id={`a-views-${i}`} label="Verified views" type="number" min={0} value={a.views} onChange={(e) => row('apps', i, 'views', e.target.value === '' ? '' : Number(e.target.value))} /><button type="button" className="btn btn-secondary btn-sm" onClick={() => del('apps', i)}>Remove</button></div>
+          </div>
+        ))}
+        {sc.apps.length < 6 && <div><button type="button" className="btn btn-secondary btn-sm" onClick={() => add('apps', { app: SHOW_APPS[0], views: 0 })}><Plus size={15} />Add an app</button></div>}
+        <div className="grid-3"><Field id="sc-posts" label="Posts live" min={0} {...num('postsLive')} /><Field id="sc-spent" label="Spent" min={0} {...num('spent')} /><Field id="sc-payouts" label="Payouts sent" min={0} {...num('payouts')} /></div>
+      </div></Panel>
+      <Save busy={busy}>Save example</Save>
+    </form>
   );
 });
 export const GooglePage = settingsPage(({ start, save, busy }) => {
@@ -312,7 +355,7 @@ export const SiteTiles = settingsPage(({ start: s, locked }) => {
   const A = '/app/admin/settings';
   const linked = SOCIAL.filter(([k]) => s.social[k]).length;
   return <Group title="The site"><Tiles label="The site" items={[
-    { to: `${A}/brand`, info: s.brand }, { to: `${A}/contact`, info: s.signups && !locked ? 'Sign ups are open' : 'Sign ups are closed' }, { to: `${A}/email`, info: !data ? '...' : data.ready ? 'Connected' : 'Not connected' },
+    { to: `${A}/brand`, info: s.brand }, { to: `${A}/contact`, info: s.signups && !locked ? 'Sign ups are open' : 'Sign ups are closed' }, { to: `${A}/home`, info: s.homeShowcase ? 'Showing' : 'Hidden' }, { to: `${A}/email`, info: !data ? '...' : data.ready ? 'Connected' : 'Not connected' },
     { to: `${A}/google`, Icon: Globe, info: s.shareImage ? 'Picture added' : 'No picture yet' }, { to: `${A}/social`, info: linked ? `${linked} added` : 'None yet' }, { to: `${A}/legal`, info: s.terms && s.privacy ? 'Both written' : 'Not written yet' }
   ]} /></Group>;
 });

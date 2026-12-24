@@ -233,3 +233,7 @@ img.av { object-fit: cover; }
   .auth-wide { grid-template-columns: 1fr; }
   .auth-aside { display: none; }
 }
+
+/* Admin editor rows for the home page example */
+.grid-2.row-end, .grid-3.row-end { align-items: end; }
+.grid-2.row-end .row-wrap .field, .grid-3.row-end .row-wrap .field { flex: 1; }
