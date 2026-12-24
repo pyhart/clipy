@@ -970,10 +970,16 @@ app.use((err, _req, res, _next) => {
 /* ---------------- Static Production Frontend ---------------- */
 if (fs.existsSync(DIST_DIR)) {
   const page = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
+  const list = path.join(DIST_DIR, 'pages.json');
+  const names = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) : null;
+  const known = (p) => !names || p in names || /^\/(app|use-cases)(\/|$)|^\/(forgot|reset|verify|terms|privacy)$/.test(p);
+  app.get('/sitemap.xml', (_req, res) => res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(names || { '/': 1 }).filter((p) => p !== '/login').map((p) => `<url><loc>${PUBLIC_URL}${p}</loc></url>`).join('')}</urlset>\n`));
+  app.get('/robots.txt', (_req, res) => res.type('text').send(`User-agent: *\nDisallow: /app\nDisallow: /api/\nSitemap: ${PUBLIC_URL}/sitemap.xml\n`));
   app.use(express.static(DIST_DIR, { index: false }));
   app.use(async (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
-    res.set('Cache-Control', 'no-cache').type('html').send(await dress(page, PUBLIC_URL));
+    const at = req.path.replace(/(.)\/+$/, '$1');
+    res.status(known(at) ? 200 : 404).set('Cache-Control', 'no-cache').type('html').send(await dress(page, PUBLIC_URL, at !== '/' && names && Object.hasOwn(names, at) ? names[at] : ''));
   });
 }
 

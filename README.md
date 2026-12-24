@@ -33,9 +33,9 @@ Now open **http://localhost:5173** in your browser.
 1. Open http://localhost:5173/signup
 2. Make an account. **The first account on the site is the admin.**
 3. You land on http://localhost:5173/app. This is your dashboard.
-4. Look at the menu on the left. The part called **Admin** is the admin panel. On a phone, press the menu button at the top.
+4. Look at the menu on the left. You see **Money**, **People** and **Edit site**? Then this is the admin panel. On a phone, press the menu button at the top.
 
-You do not see **Admin** in the menu? Then your account is not the first one. Run this and load the page again:
+You do not see them? Then your account is not the first one. Run this and load the page again:
 
 ```powershell
 npm run admin -- make-admin your@email.com
@@ -46,13 +46,16 @@ Every admin page has its own address:
 | Page | Address | What you do there |
 | --- | --- | --- |
 | Home | `/app` | See your money and what needs to be done today |
-| Money | `/app/admin/money` | Say that a payment came in. Pay clippers. Send money back |
-| All campaigns | `/app/admin/campaigns` | See, change, stop or end any campaign |
+| Money | `/app/admin/money` | Say that a payment came in. Pay clippers. Send money back. Your fee and ways to pay |
+| Campaigns | `/app/admin/campaigns` | See, change, stop or end any campaign |
 | People | `/app/admin/people` | Find people, block them, give a new password, make an admin |
 | Announcements | `/app/admin/messages` | Change the top bar and the pop-up. Send a message to everyone |
 | Support | `/app/admin/support` | Read and answer messages from people |
 | Edit site | `/app/admin/site` | Press any text, link, picture or video on the site and change it |
-| Admin settings | `/app/admin/settings` | Your fee, ways to pay, site name, logo, small browser icon, email and more |
+| Clip editor | `/app/studio` | Cut clips yourself |
+| Settings | `/app/settings` | Site name, logo, small browser icon, email, Google, social links, terms and your own login. Each has its own page |
+
+Money, Announcements and Settings open a page of cards. Press a card to open its page.
 
 On your computer, put `http://localhost:5173` in front. On your live site, put your own domain in front, for example `https://your-domain.com/app/admin/money`.
 
@@ -68,6 +71,15 @@ Pages that everyone can see:
 | Sign up | `/signup` |
 | Log in | `/login` |
 | Forgot password | `/forgot` |
+| Guides for clippers, creators and developers | `/docs` |
+| Free course | `/learn` |
+| Topics | `/topics` |
+| Templates to fill in and copy | `/templates` |
+| Safety | `/trust` |
+| About, contact, news | `/about`, `/contact`, `/whats-new` |
+| Is the site up? | `/status` |
+| Logo and colors | `/brand` |
+| **Every page in one list** | `/all-pages` |
 
 Pages for creators, after login:
 

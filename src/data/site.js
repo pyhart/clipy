@@ -1,4 +1,4 @@
-import { BookOpen, Calculator, CircleHelp, Clock3, Code2, DollarSign, Hash, Megaphone, Network, PiggyBank, Scale, Scissors, Type, UserRound, Wallet, Wrench } from 'lucide-react';
+import { BookOpen, Calculator, CircleHelp, ClipboardList, Clock3, Code2, DollarSign, GraduationCap, Hash, Megaphone, Network, Newspaper, PiggyBank, Scissors, Type, UserRound, Wallet, Wrench } from 'lucide-react';
 import { site } from '../editable/site.js';
 
 const usd = (n) => `$${n.toLocaleString('en-US')}`;
@@ -153,7 +153,51 @@ export const POSTS = [
     ['The post cannot be opened', ['The account is private', 'The post was deleted', 'The link goes to a page and not to the clip']],
     ['The views look wrong', 'If a clip has many views and no likes or comments, a creator will ask questions. Real views come with real people.'],
     ['What to do next', 'Read the reason in My earnings, fix it in the next clip and move on. One no does not count against you.']
-  ], 'Read the rules twice, keep the meaning and keep the post public.')
+  ], 'Read the rules twice, keep the meaning and keep the post public.'),
+  post('clip-a-podcast', 'How to clip a two hour podcast in one evening', 'Clipping', 4, 1, 'You do not have to hear every minute twice. This order saves you half the time.', [
+    ['Read before you listen', 'Look at the title, the guest and the chapters. Mark the chapters that promise a story. Start there and leave the ads for last.'],
+    ['Listen once at 1.5x', 'Do something else with your hands, such as the dishes. When you stop what you are doing to listen, write down the time.'],
+    ['Pick only the best six', ['Can a stranger follow it?', 'Does it end on a strong word?', 'Would you send it to a friend?']],
+    ['Cut all six, then rest', 'Cut them in one go and look at them again an hour later. Two of the six will feel weak by then. Drop those.'],
+    ['Post them on different days', 'Four good clips cover most of a week. Start with the best one, because it brings people to the others.']
+  ], 'Listen once, write down times, cut six and keep four.'),
+  post('first-campaign-mistakes', 'Seven mistakes in a first campaign', 'Creators', 4, 2, 'Most first campaigns are slow for the same reasons. All of them are easy to fix.', [
+    ['The link is hard to use', 'A page with 400 videos scares people. Link to a playlist with your ten best ones.'],
+    ['The rules are too long', 'If the rules need scrolling, clippers move on. Keep what would make you say no and delete the rest.'],
+    ['The pay is far below the others', 'Sort the open campaigns by best pay before you choose. You can raise yours at any time.'],
+    ['The budget is gone after one clip', 'Set the most one clip can earn. A tenth of the budget is a fair start.'],
+    ['Only one app is allowed', 'Many clippers are strong on one app only. Open at least two.'],
+    ['Nobody answers', 'Clips that wait for days tell people to go somewhere else. Ten minutes a day is enough.'],
+    ['It ends too soon', 'Give it two weeks. The first clips teach people what you like, and the later ones are better.']
+  ], 'A short list of good videos, short rules, fair pay and a quick answer.'),
+  post('clip-length', 'How long should a clip be?', 'Clipping', 3, 3, 'As long as it stays good, and not one second more. Here is how to find that point.', [
+    ['Start from the moment', 'Do not pick a length first. Find where the moment starts and ends, then look at the clock.'],
+    ['What usually works', ['A joke: 10 to 25 seconds', 'A tip: 20 to 45 seconds', 'A story: 40 to 75 seconds', 'A song: 10 to 30 seconds']],
+    ['Why short clips have an edge', 'People watch a short clip to the end, and some watch it twice. Apps notice both.'],
+    ['When long is better', 'A story that keeps getting better can run past a minute. If you never want to skip while you watch it, others will stay too.'],
+    ['Test it', 'Make one long and one short cut of the same moment. Post them a week apart and compare.']
+  ], 'Cut until it hurts, then stop.'),
+  post('work-with-one-creator', 'Why clippers do better with a few creators', 'Money', 3, 1, 'Jumping between ten campaigns feels busy. Staying with two or three usually pays more.', [
+    ['You get faster', 'After five videos you know when the good parts come. A clip that took an hour now takes twenty minutes.'],
+    ['You get fewer noes', 'You learn what the creator likes, and they learn that they can trust you.'],
+    ['Your page makes sense', 'People follow a page that is about something. Three creators on one topic beat ten on ten topics.'],
+    ['How to choose them', ['You like to watch them', 'They post new videos every week', 'They answer clips within a day or two', 'There is money left in the budget']],
+    ['Keep one door open', 'Campaigns end. Try one new creator each month so you never start from zero.']
+  ], 'Two or three creators you enjoy, on one topic.'),
+  post('budget-for-small-creators', 'What a small budget can do', 'Creators', 3, 3, 'You do not need thousands to start. You need a clear goal and one good video.', [
+    ['Choose one goal', 'More people on your channel, more listeners or more names on your list. With a small budget, pick one.'],
+    ['Pick your best video', 'Do not spread the money over everything. Offer the video people already liked the most.'],
+    ['Do the math first', 'Take off the fee, then divide what is left by your pay. $90 at $3 for 1,000 views buys 30,000 views.'],
+    ['Use both limits', 'Set the fewest views so tiny clips do not add up, and the most one clip can earn so ten people can win, not one.'],
+    ['Learn, then grow', 'Look at the three best clips. What do they share? Put that into the rules of your next campaign.']
+  ], 'One goal, one video and both limits.'),
+  post('stay-safe-as-a-clipper', 'Stay safe when you earn online', 'Money', 3, 2, 'Where people earn money, others try to take it. A few habits keep you out of trouble.', [
+    ['You never pay to get paid', 'No honest site asks for a fee, a gift card or a deposit before a payout. If someone does, stop.'],
+    ['Keep it inside Clipy', 'If a person offers more money for a deal outside, nobody can help you when they disappear.'],
+    ['Lock your account', ['Use a password you use nowhere else', 'Turn on two step login', 'Log out on shared computers']],
+    ['Look after your pages', 'Your pages are how you earn. Turn on two step login there too, and never give someone else the login.'],
+    ['Write down what you earn', 'A simple list with the date, the campaign and the amount saves you a bad week at tax time.']
+  ], 'Never pay to get paid, and never share a code.')
 ];
 
 export const HELP = [
@@ -179,7 +223,7 @@ export const HELP = [
     ['How do clippers get their money?', `Approved clips add to your balance. From ${usd(site.minPayout)} you can press Get paid. Clipy sends the money the way you wrote in Settings.`],
     ['Do creators pay clippers themselves?', 'No. Creators pay Clipy, and Clipy pays clippers. Nobody has to share payment details with a stranger.'],
     ['What happens to money I do not use?', 'End the campaign and answer every clip that is waiting. Clipy then sends the rest of the budget back to you.'],
-    ['Where do I change how I get paid?', 'Open Settings and change your payment details. A payout you already asked for still goes to the old details.']
+    ['Where do I change how I get paid?', 'Open Settings, then How you get paid. A payout you already asked for still goes to the old details.']
   ] },
   { id: 'editor', group: 'Clip editor', Icon: Scissors, items: [
     ['Which videos can I upload?', 'Most video files work, such as MP4, MOV, WebM, MKV and AVI. Files can be up to 2 GB.'],
@@ -188,18 +232,18 @@ export const HELP = [
     ['Do clips have a watermark?', 'No. The file is yours to post.']
   ] },
   { id: 'account', group: 'Account', Icon: UserRound, items: [
-    ['Can I be a creator and a clipper?', 'Yes. Change it in Settings at any time. Your campaigns and earnings stay safe.'],
-    ['How do I change my password?', 'Open Settings and use the Password box.'],
-    ['I forgot my password. What now?', 'Contact the Clipy team. An admin can give you a new password.'],
+    ['Can I be a creator and a clipper?', 'Yes. Change it in Settings, Profile at any time. Your campaigns and earnings stay safe.'],
+    ['How do I change my password?', 'Open Settings, then Email and password.'],
+    ['I forgot my password. What now?', 'Press Forgot password? on the log in page. We email you a link that works for one hour. If no email comes, write to us below.'],
     ['Why does it say too many tries?', 'After ten wrong passwords we stop for 15 minutes. This keeps other people out of your account.']
   ] }
 ];
 
 export const RESOURCES = [
-  { to: '/how-it-works', name: 'How it works', short: 'Follow the clip and the money', Icon: Megaphone },
-  { to: '/blog', name: 'Blog', short: 'Tips for clippers and creators', Icon: BookOpen },
+  { to: '/docs', name: 'Guides', short: 'Every screen, step by step', Icon: BookOpen },
+  { to: '/learn', name: 'Free course', short: 'Learn to clip in ten lessons', Icon: GraduationCap },
+  { to: '/templates', name: 'Templates', short: 'Fill in, copy, done', Icon: ClipboardList },
   { to: '/tools', name: 'Free tools', short: 'Work out pay, budgets and captions', Icon: Wrench },
-  { to: '/help', name: 'Help center', short: 'Answers to common questions', Icon: CircleHelp },
-  { to: '/campaigns', name: 'Open campaigns', short: 'See who is paying right now', Icon: DollarSign }
+  { to: '/blog', name: 'Blog', short: 'Short reads for better clips', Icon: Newspaper },
+  { to: '/help', name: 'Help center', short: 'Answers to common questions', Icon: CircleHelp }
 ];
-export const compareLink = (c) => ({ to: `/compare/${c.slug}`, name: `${c.name} or Clipy`, short: c.kind, Icon: Scale });

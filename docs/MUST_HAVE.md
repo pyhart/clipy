@@ -26,7 +26,7 @@ The small things that are easy to forget, in plain words. The first part is done
 
 ## Before you take real money
 
-**Terms and privacy text.** The pages are there, but empty. Ask a lawyer who knows your country, because you hold money for other people. Write the text in Admin settings.
+**Terms and privacy text.** The pages are there, but empty. Ask a lawyer who knows your country, because you hold money for other people. Write the text in **Settings**, **Terms and privacy**.
 
 **Tax and identity rules.** Many countries want you to know who you pay and to report it. The site does not collect tax forms or check IDs.
 

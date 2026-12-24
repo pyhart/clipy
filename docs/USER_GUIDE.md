@@ -12,7 +12,7 @@ You choose one when you sign up. You can switch any time in **Settings**, and no
 ### Get paid in five steps
 
 1. Press **Start free** and choose **Earn by clipping**.
-2. Open **Settings** and fill in how you want to be paid, for example your PayPal address.
+2. Open **Settings**, **How you get paid** and fill in how you want to be paid, for example your PayPal address.
 3. Open **Find campaigns** and pick one. Check the pay, the rules and the budget left.
 4. Cut a clip and post it on your own TikTok, Instagram, YouTube or other page.
 5. Open the campaign again, paste the link to your post and press **Send clip**.
@@ -26,12 +26,13 @@ You choose one when you sign up. You can switch any time in **Settings**, and no
 | Find campaigns | Every open campaign. Search, choose an app, or sort by newest, best pay or budget left |
 | Campaign | The videos, the rules, the pay, the box to send a clip, and your own clips there |
 | My earnings | Your balance, the **Get paid** button, past payouts and every clip you sent |
-| Cut a clip | The free editor. Upload a video, mark the start and end, choose a shape, press **Make clip** |
+| Clip editor | The free editor. Its tabs are Cut, Videos, Clips, History and Folders |
+| Cut | Upload a video, mark the start and end, choose a shape, press **Make clip** |
 | Videos | Videos you uploaded |
 | Finished clips | Watch, download or delete clips. Select many to get one ZIP file |
 | History | Every clip the editor made, with the error if one failed |
 | Folders | Keep videos for different creators apart |
-| Settings | Name, payment details, editor defaults, email, password, email notices and where you are logged in |
+| Settings | One page each for your profile, how you get paid, email and password, and login safety |
 
 ### What the clip status means
 
@@ -89,7 +90,7 @@ Three things can change the amount:
 | New campaign | The form to post a campaign |
 | Campaign | Pay, add more budget, edit, pause or end it, and review every clip |
 | Find campaigns | See what other creators pay |
-| Settings | Name, email, password, email notices and where you are logged in |
+| Settings | One page each for your profile, email and password, and login safety |
 
 ### Reviewing a clip
 
@@ -108,6 +109,6 @@ Three things can change the amount:
 
 - **Confirm your email.** Open the link we send after you sign up. You need this before you post a campaign, send a clip or ask for money.
 - **Forgot your password?** Press **Forgot password?** on the log in page. The link works for one hour.
-- **Two step login.** Turn it on in **Settings** if you want more safety. You scan a code with an app like Google Authenticator, and from then on we ask for a 6 digit code when you log in. Save the backup codes somewhere safe.
-- **Logged in somewhere else?** Open **Settings** and press **Log out the others**.
-- **Need help?** Open the help center and write to us at the bottom of the page.
+- **Two step login.** Turn it on in **Settings**, **Login safety** if you want more safety. You scan a code with an app like Google Authenticator, and from then on we ask for a 6 digit code when you log in. Save the backup codes somewhere safe.
+- **Logged in somewhere else?** Open **Settings**, **Login safety** and press **Log out the others**.
+- **Need help?** Read the guides at `/docs`, or write to us at `/contact`.

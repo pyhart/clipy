@@ -40,6 +40,7 @@ const mail = async (to, subject) => {
   throw new Error(`No "${subject}" mail for ${to}`);
 };
 const env = { ...process.env, DATA_DIR: dir, DATABASE_URL: own.DATABASE_URL, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true', SMTP_HOST: '127.0.0.1', SMTP_PORT: '4096', SMTP_TLS: 'false', SMTP_USER: '', MAIL_FROM: 'hello@example.test', MAX_STORAGE_GB: '0.000001', PROXY_SECRET: 'between-us', PUBLIC_URL: 'https://clips.example.test' };
+let db;
 const server = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
 let errors = '';
 server.stderr.on('data', (d) => { errors += d; });
@@ -56,7 +57,7 @@ try {
   assert.equal((await call(null, 'POST', '/auth/signup', { name: 'x', email: 'a@b.test,c@d.test', password: pass })).status, 400, 'one address only');
   const boss = (await join('boss')).token;
   const ann = (await join('ann')).token;
-  const db = await own.open();
+  db = await own.open();
 
   /* Login tokens */
   const saved = (await db.prepare('SELECT token FROM sessions').all()).map((r) => r.token);
@@ -165,8 +166,11 @@ try {
   const broken = await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"a' });
   assert.deepEqual([broken.status, (await broken.json()).error], [400, 'The request could not be read']);
   if (fs.existsSync('dist/index.html')) {
-    const page = await (await fetch(`http://127.0.0.1:${PORT}/pricing`)).text();
-    assert.ok(page.includes('<title>Clip&#60;b&#62; | Earn &#34;more&#34;</title>'), 'the page carries the site name, safely');
+    const open = async (p) => { const res = await fetch(`http://127.0.0.1:${PORT}${p}`); return [res.status, await res.text()]; };
+    assert.ok((await open('/'))[1].includes('<title>Clip&#60;b&#62; | Earn &#34;more&#34;</title>'), 'the home page carries the site name, safely');
+    assert.ok((await open('/about'))[1].includes('<title>About Clip&#60;b&#62; | Clip&#60;b&#62;</title>'), 'each page has its own title, safely');
+    assert.equal((await open('/not-a-page'))[0], 404);
+    assert.ok((await open('/sitemap.xml'))[1].includes('/docs/get-paid</loc>'));
   }
 
   /* Storage */
@@ -194,7 +198,8 @@ try {
   smtp.close();
   server.kill();
   await new Promise((r) => { server.once('exit', r); if (server.exitCode !== null) r(); });
+  await Promise.resolve(db?.close()).catch(() => {});
   await own.remove();
-  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } catch { /* A left over temp folder must not hide the real error. */ }
   setTimeout(() => process.exit(), 200).unref();
 }

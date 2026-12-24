@@ -106,7 +106,7 @@ export function ToolPage() {
 }
 
 /* ---------------- Help ---------------- */
-function Ask() {
+export function Ask() {
   const { user } = useAuth();
   const f = useForm((d) => apiRequest('/api/support', { method: 'POST', body: Object.fromEntries(d) }));
   /* The page opens without this part, so a link to #ask has to scroll after it is drawn. */

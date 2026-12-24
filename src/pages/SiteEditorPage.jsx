@@ -1,17 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Monitor, MousePointerClick, Smartphone, Undo2, X } from 'lucide-react';
 import { apiRequest } from '../lib/api.js';
-import { MODULES, USE_CASES } from '../data/catalog.js';
-import { COMPARISONS, CONVERSIONS, INTEGRATIONS, PLATFORMS, POSTS, TOOLS } from '../data/site.js';
+import { SITE_PAGES } from '../data/pages.js';
 import { Empty, useApi } from './MarketPages.jsx';
 import { Field, FilePick, Panel, useAct } from './AdminPages.jsx';
 
-const sub = (base, list, name = 'name') => list.map((x) => [`${base}/${x.slug}`, x[name]]);
-const PAGES = [
-  ['Main', [['/', 'Home'], ['/how-it-works', 'How it works'], ['/pricing', 'Pricing'], ['/campaigns', 'Open campaigns'], ['/customers', 'Customers'], ['/platforms', 'Apps'], ['/convert', 'What to clip'], ['/modules', 'Features'], ['/integrations', 'Integrations'], ['/blog', 'Blog'], ['/tools', 'Free tools'], ['/help', 'Help center'], ['/compare', 'Compare'], ['/signup', 'Sign up'], ['/login', 'Log in']]],
-  ['Customers', sub('/customers', USE_CASES, 'title')], ['Apps', sub('/platforms', PLATFORMS)], ['What to clip', sub('/convert', CONVERSIONS)], ['Features', sub('/modules', MODULES)],
-  ['Integrations', sub('/integrations', INTEGRATIONS)], ['Blog', sub('/blog', POSTS, 'title')], ['Tools', sub('/tools', TOOLS)], ['Compare', sub('/compare', COMPARISONS)]
-];
 const NAMES = { text: 'Text', link: 'Link', media: 'Picture or video' };
 
 /* One thing that was clicked. "k" is the original value, which is how the edit is stored. */
@@ -68,7 +61,7 @@ export function SiteEditorPage() {
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div className="se-bar">
-        <select className="select" aria-label="Page" value={page} onChange={(e) => { setPage(e.target.value); setPick(null); }}>{PAGES.map(([g, list]) => <optgroup key={g} label={g}>{list.map(([to, name]) => <option key={to} value={to}>{name}</option>)}</optgroup>)}</select>
+        <select className="select" aria-label="Page" value={page} onChange={(e) => { setPage(e.target.value); setPick(null); }}>{SITE_PAGES.map(([g, list]) => <optgroup key={g} label={g}>{list.map(([to, name]) => <option key={to} value={to}>{name}</option>)}</optgroup>)}</select>
         <div className="se-seg" role="group" aria-label="Screen size"><button type="button" aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone size={17} />Phone</button><button type="button" aria-pressed={!phone} onClick={() => setPhone(false)}><Monitor size={17} />Computer</button></div>
         <div className="se-seg" role="group" aria-label="What a click does"><button type="button" aria-pressed={editing} onClick={() => setEditing(true)}>Edit</button><button type="button" aria-pressed={!editing} onClick={() => setEditing(false)}>Look around</button></div>
       </div>
@@ -85,7 +78,7 @@ export function SiteEditorPage() {
             </div>}
         </aside>
       </div>
-      <datalist id="se-pages">{PAGES.flatMap(([, l]) => l).map(([to, name]) => <option key={to} value={to}>{name}</option>)}</datalist>
+      <datalist id="se-pages">{SITE_PAGES.flatMap(([, l]) => l).map(([to, name]) => <option key={to} value={to}>{name}</option>)}</datalist>
       {all.length > 0 && <Panel title="Everything you changed"><ul className="mk-subs">{all.map(([kind, k, v]) => <li className="mk-sub bo-line" key={kind + k}><div><small>{NAMES[kind]}</small><b>{kind === 'link' ? k.slice(k.indexOf('|') + 1) || k : k}</b><small>Now: {v || 'hidden'}</small></div><button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => save(kind, k, null)}><Undo2 size={15} />Undo</button></li>)}</ul></Panel>}
     </div>
   );

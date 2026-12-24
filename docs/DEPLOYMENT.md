@@ -65,7 +65,7 @@ Cloudflare serves the pages and forwards `/api` to your server from option 1 or 
 4. Add the variable `PROXY_SECRET` with a long random text, and put the same line in the `.env` file of your server. Without it all visitors look like one person and share the same limits.
 5. Deploy. `functions/api/[[path]].js` does the forwarding.
 
-The name, icon and texts from Admin settings appear when the page has loaded. Google and shared links see them right away only with options 1 and 2.
+The name, icon and texts from Settings appear when the page has loaded. Google and shared links see them right away only with options 1 and 2.
 
 Cloudflare limits the size of one upload on its plans, so large videos may fail this way. Options 1 and 2 have no such limit.
 

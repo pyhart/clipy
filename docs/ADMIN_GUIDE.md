@@ -2,20 +2,21 @@
 
 ## The admin panel
 
-Log in and open `/app`, for example `https://your-domain.com/app`. The admin pages are in the menu on the left, under **Admin**. On a phone, press the menu button at the top.
+Log in and open `/app`, for example `https://your-domain.com/app`. The admin pages are in the menu on the left. On a phone, press the menu button at the top.
 
 The first account made on the site is the admin. Sign up yourself before you share the address. To make someone else an admin, open **People**, or run `npm run admin -- make-admin <email>`.
 
 | Screen | What you do there |
 | --- | --- |
 | Home | Money you hold, what you owe, your fees, a list of things to do, money by week and what admins did |
-| Money | Confirm payments, send payouts, send back unused budgets, see the full history |
-| All campaigns | Every campaign. Open one to edit, pause, end it or review its clips |
+| Money | Confirm payments, send payouts, send back unused budgets, clips that wait too long, the full history, ways to pay, your fee and limits |
+| Campaigns | Every campaign. Open one to edit, pause, end it or review its clips |
 | People | Find accounts, make or remove admins, block people, make a new password |
 | Announcements | The top bar, the pop-up and notifications |
 | Support | Messages from the help page. Answer them and mark them as done |
 | Edit site | Click any text, link, picture or video on the site and change it |
-| Admin settings | Your fee, limits, ways to pay, email, site name, logo, browser icon, tab title, search text, picture for shared links, social links, terms, privacy, support email and sign ups |
+| Clip editor | Cut clips yourself |
+| Settings | One page each for name and logo, support and sign ups, email, Google and sharing, social links, terms and privacy, and your own account |
 
 An admin can also do everything a creator or a clipper can do.
 
@@ -28,7 +29,7 @@ An admin can also do everything a creator or a clipper can do.
 5. You send the money with your bank or PayPal, then press **I sent it** in **Money** and write the reference.
 6. When a campaign ends, the budget nobody earned shows under **Unused budgets to send back**.
 
-The fee starts at 0%. Change it in **Admin settings**. A payment keeps the fee that was set when it was started.
+The fee starts at 0%. Change it in **Money**, **Your fee and limits**. A payment keeps the fee that was set when it was started.
 
 ## Email
 
@@ -36,7 +37,7 @@ Any mail company that gives you SMTP details works, for example Amazon SES, Brev
 
 1. Make an account there and confirm your domain. They show you which DNS records to add. Without those, your email lands in spam.
 2. Put `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `.env`. Set `PUBLIC_URL` to the address of your site, because the links use it.
-3. Restart Clipy, open **Admin settings** and press **Send me a test email**.
+3. Restart Clipy, open **Settings**, **Email** and press **Send me a test email**.
 
 Once email is connected, people have to confirm their address before they can post a campaign, send a clip or ask for a payout. Admins do not have to. Announcements you send to many people stay inside the dashboard and are not emailed.
 
@@ -56,7 +57,7 @@ To set one up:
 
 1. Set `PUBLIC_URL` in `.env` to the HTTPS address of your site.
 2. Make an account with the company and copy the test keys into `.env`.
-3. In the company's dashboard, add a webhook. This is the message that tells Clipy the money arrived. **Admin settings** shows the address to use.
+3. In the company's dashboard, add a webhook. This is the message that tells Clipy the money arrived. The page of that company under **Money**, **Ways to pay** shows the address to use.
 4. Choose these events:
 
 | Company | Webhook address | Events |
@@ -105,7 +106,7 @@ With Docker, put `docker compose exec clipy` in front, for example `docker compo
 
 ## Closing sign ups
 
-Turn sign ups off in **Admin settings**, or set `SIGNUPS_ENABLED=false` and restart. The first account can always be created. After that, use `create-user`.
+Turn sign ups off in **Settings**, **Support and sign ups**, or set `SIGNUPS_ENABLED=false` and restart. The first account can always be created. After that, use `create-user`.
 
 ## Settings
 
@@ -144,17 +145,27 @@ Copy `.env.example` to `.env` on your computer, or `.env.production.example` to 
 | `server/db.js` | Opens the database, and helpers |
 | `server/services/` | Clip making with FFmpeg, the queue and live progress |
 | `src/data/site.js`, `src/data/catalog.js` | Text of the public pages |
+| `src/data/docs.js` | Text of the guides and the free course |
+| `src/data/company.js`, `src/data/topics.js` | Text of the safety pages, templates, word list, news and topics |
+| `src/data/pages.js` | List of every public page. The sitemap, page titles and site editor use it |
+| `src/data/dashboard.js` | Every dashboard page and the menu |
 | `src/pages/HomePage.jsx` | Home page and price cards |
 | `src/pages/MarketPages.jsx` | Campaign, review and earnings screens |
-| `src/pages/AdminPages.jsx`, `src/pages/SiteEditorPage.jsx` | Admin panel and site editor |
+| `src/pages/DocsPages.jsx`, `src/pages/CompanyPages.jsx` | Guides, course, topics, templates, safety and company pages |
+| `src/pages/AdminPages.jsx`, `src/pages/AdminSettingsPages.jsx`, `src/pages/SiteEditorPage.jsx` | Admin panel and site editor |
 | `src/editable/` | Swaps in the text, links and pictures an admin changed |
 | `src/components/Scenes.jsx` | Moving pictures on the public pages |
 | `src/pages/DashboardPage.jsx` | Creator home and clipper home |
 | `src/components/PublicLayout.jsx` | Menus, holiday bar and footer |
 | `src/styles/clipy-site.css`, `src/styles/clipy-app.css` | Look of the public site and of the dashboards |
 | `scripts/` | Dev launcher, admin commands, tests and the AI connection |
+| `scripts/art.mjs` | Draws the pictures in `public/art`. Run `node scripts/art.mjs` after a change |
+| `public/brand/` | Logo files and the picture for shared links. Replace them if you change the name |
 
-Adding an entry to `src/data/site.js` or `src/data/catalog.js` creates its page, card and menu link. Do not start a page address with `/api`, because those go to the server.
+Adding an entry to one of the files in `src/data` creates its page and card, and adds it to the list of all pages.
+
+The server makes `/sitemap.xml` and `/robots.txt` by itself after `npm run build`. Set `PUBLIC_URL` to your own address so the links in it are right. Give the sitemap address to Google Search Console.
+ Do not start a page address with `/api`, because those go to the server.
 
 ### Rules for database code
 

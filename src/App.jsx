@@ -46,6 +46,9 @@ const ADMIN = [
 const OWN = pages(own, [['profile', 'ProfilePage'], ['pay', 'PayPage'], ['login', 'LoginPage'], ['safety', 'SafetyPage']]);
 const SiteEditorPage = pick(() => import('./pages/SiteEditorPage.jsx'), 'SiteEditorPage');
 
+const docs = () => import('./pages/DocsPages.jsx');
+const company = () => import('./pages/CompanyPages.jsx');
+const NotFoundPage = pick(company, 'NotFoundPage');
 const PUBLIC = [
   ['/campaigns', product, 'CampaignsPage'],
   ['/modules', product, 'ModulesPage'], ['/modules/:slug', product, 'ModuleDetailPage'],
@@ -56,7 +59,10 @@ const PUBLIC = [
   ['/blog', resource, 'BlogPage'], ['/blog/:slug', resource, 'PostPage'],
   ['/tools', resource, 'ToolsPage'], ['/tools/:slug', resource, 'ToolPage'],
   ['/help', resource, 'HelpPage'],
-  ['/compare', resource, 'ComparePage'], ['/compare/:slug', resource, 'CompareDetailPage']
+  ['/compare', resource, 'ComparePage'], ['/compare/:slug', resource, 'CompareDetailPage'],
+  ['/docs', docs, 'DocsPage'], ['/docs/:slug', docs, 'DocPage'], ['/learn', docs, 'LearnPage'], ['/learn/:slug', docs, 'LessonPage'],
+  ['/trust', company, 'TrustPage'], ['/trust/:slug', company, 'TrustDetailPage'], ['/topics', company, 'TopicsPage'], ['/topics/:slug', company, 'TopicPage'], ['/templates', company, 'TemplatesPage'], ['/templates/:slug', company, 'TemplatePage'],
+  ['/about', company, 'AboutPage'], ['/contact', company, 'ContactPage'], ['/brand', company, 'BrandPage'], ['/status', company, 'StatusPage'], ['/whats-new', company, 'NewsPage'], ['/accessibility', company, 'AccessPage'], ['/words', company, 'WordsPage'], ['/all-pages', company, 'AllPagesPage']
 ].map(([path, load, name]) => ({ path, View: pick(load, name) }));
 
 const OldUseCase = () => <Navigate to={`/customers/${useParams().slug}`} replace />;
@@ -124,7 +130,7 @@ export default function App() {
                 <Route path="site" element={<SiteEditorPage />} />
               </Route>
             </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
           </Suspense>
           </SmoothScrollProvider>

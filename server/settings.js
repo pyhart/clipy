@@ -232,14 +232,17 @@ site.post('/admin/notify', route(async (req, res) => {
 
 /* The first page people and search engines get, already with the name, icon and texts from the settings. */
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-export async function dress(html, base) {
+export async function dress(html, base, name) {
   const s = await getSettings();
-  const title = `${s.brand} | ${s.tagline || 'Get paid to clip videos'}`;
+  const title = name ? `${name.replace(/\bClipy\b/g, () => s.brand)} | ${s.brand}` : `${s.brand} | ${s.tagline || 'Get paid to clip videos'}`;
   const about = s.description || 'Creators post campaigns. Clippers cut short clips, post them and get paid for the views.';
-  const tags = [['og:title', title], ['og:description', about], ['og:type', 'website'], ...(s.shareImage ? [['og:image', base + s.shareImage], ['twitter:card', 'summary_large_image']] : [])];
+  /* Our own share picture shows the name Clipy, so a renamed site needs its own. */
+  const picture = s.shareImage || (s.brand === 'Clipy' && !s.logo ? '/brand/share.png' : '');
+  const tags = [['og:title', title], ['og:description', about], ['og:type', 'website'], ...(picture ? [['og:image', base + picture], ['twitter:card', 'summary_large_image']] : [])];
   return html.replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${esc(about)}" />\n    ${tags.map(([k, v]) => `<meta property="${k}" content="${esc(v)}" />`).join('\n    ')}`)
-    .replace(/<link rel="icon"[^>]*>/, (m) => (s.icon || s.logo ? `<link rel="icon" href="${esc(s.icon || s.logo)}" />` : m));
+    .replace(/<link rel="icon"[^>]*>/, (m) => (s.icon || s.logo ? `<link rel="icon" href="${esc(s.icon || s.logo)}" />` : m))
+    .replace(/<link rel="apple-touch-icon"[^>]*>/, (m) => (s.icon || s.logo ? `<link rel="apple-touch-icon" href="${esc(s.icon || s.logo)}" />` : m));
 }
 
 site.get('/admin/log', route(async (_req, res) => res.json({ items: await db.prepare('SELECT id, who, action, created_at AS createdAt FROM admin_log ORDER BY id DESC LIMIT 60').all() })));

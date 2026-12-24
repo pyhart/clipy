@@ -1,17 +1,26 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, ChevronDown, LogIn, Menu, Scissors, X, Zap } from 'lucide-react';
+import { ArrowRight, ChevronDown, Gift, Info, Landmark, LogIn, Mail, Menu, Scale, Scissors, ShieldAlert, ShieldCheck, X, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { MODULES, USE_CASES } from '../data/catalog.js';
-import { COMPARISONS, INTEGRATIONS, PLATFORMS, RESOURCES, compareLink } from '../data/site.js';
+import { TOPICS } from '../data/topics.js';
+import { INTEGRATIONS, PLATFORMS, RESOURCES } from '../data/site.js';
 import { EDITING, running, site } from '../editable/site.js';
 import { ChatWidget } from './ChatWidget.jsx';
 
 const useCaseLink = (u) => ({ to: `/customers/${u.slug}`, name: u.title, short: u.shortDesc, Icon: u.Icon });
 const side = (s) => USE_CASES.filter((u) => u.side === s).map(useCaseLink);
 const features = (c) => MODULES.filter((m) => m.category === c).map((m) => ({ to: `/modules/${m.slug}`, name: m.name, short: m.shortDesc, Icon: m.Icon }));
+const SAFE = [
+  { to: '/trust', name: 'Safety', short: 'How both sides are protected', Icon: ShieldCheck }, { to: '/trust/money-safety', name: 'Your money', short: 'Paid before a campaign opens', Icon: Landmark },
+  { to: '/trust/house-rules', name: 'House rules', short: 'What is fine and what is not', Icon: Scale }, { to: '/trust/spot-a-scam', name: 'Spot a scam', short: 'Signs to look out for', Icon: ShieldAlert }
+];
+const ABOUT = [
+  { to: '/about', name: 'About', short: 'Why Clipy exists', Icon: Info }, { to: '/whats-new', name: "What's new", short: 'The latest changes', Icon: Gift },
+  { to: '/compare', name: 'Compare', short: 'Clipy next to other ways', Icon: Scale }, { to: '/contact', name: 'Contact', short: 'Write to a person', Icon: Mail }
+];
 const MENUS = [
-  { id: 'customers', label: 'Customers', width: 700, cols: [{ title: 'Creators', links: side('creator') }, { title: 'Clippers', links: side('clipper') }], note: 'One side makes videos, the other clips them', all: ['/customers', 'See everyone'] },
+  { id: 'customers', label: 'Customers', width: 700, cols: [{ title: 'Creators', links: side('creator') }, { title: 'Clippers', links: side('clipper') }], note: 'Podcasts, gaming, music and more', all: ['/topics', 'Pick a topic'] },
   { id: 'product', label: 'Product', width: 1040,
     cols: [
       { title: 'Post clips on', links: PLATFORMS.map((p) => ({ to: `/platforms/${p.slug}`, name: p.name, img: p.icon })), dense: true },
@@ -20,7 +29,7 @@ const MENUS = [
     ],
     note: 'See who is paying right now', all: ['/campaigns', 'Open campaigns'] },
   { id: 'integrations', label: 'Integrations', width: 700, cols: [{ title: 'Use it from your AI', links: INTEGRATIONS.slice(0, 2).map((i) => ({ to: `/integrations/${i.slug}`, ...i })) }, { title: 'For developers', links: INTEGRATIONS.slice(2).map((i) => ({ to: `/integrations/${i.slug}`, ...i })) }], note: 'Find work and send clips from a chat', all: ['/integrations', 'All integrations'] },
-  { id: 'resources', label: 'Resources', width: 740, cols: [{ title: 'Learn', links: RESOURCES }, { title: 'Compare', links: COMPARISONS.map(compareLink) }], note: 'Including when another way is better', all: ['/compare', 'All comparisons'] }
+  { id: 'resources', label: 'Resources', width: 1040, cols: [{ title: 'Learn', links: RESOURCES }, { title: 'Safety', links: SAFE }, { title: 'Clipy', links: ABOUT }], note: 'Looking for something else?', all: ['/all-pages', 'All pages'] }
 ];
 
 const Tree = ({ x, s = 1 }) => (
@@ -180,7 +189,9 @@ const FOOT = [
   ['Creators', USE_CASES.filter((u) => u.side === 'creator').map((u) => [`/customers/${u.slug}`, u.title])],
   ['Product', MODULES.map((m) => [`/modules/${m.slug}`, m.name])],
   ['Post clips on', [...PLATFORMS.map((p) => [`/platforms/${p.slug}`, p.name]), ['/convert', 'What to clip']]],
-  ['Resources', [...RESOURCES.map((r) => [r.to, r.name]), ['/integrations', 'Integrations'], ['/compare', 'Compare'], ['/pricing', 'Pricing']]]
+  ['Resources', [...RESOURCES.map((r) => [r.to, r.name]), ['/words', 'Word list'], ['/integrations', 'Integrations'], ['/compare', 'Compare']]],
+  ['Topics', TOPICS.map((t) => [`/topics/${t.slug}`, t.title])],
+  ['Clipy', [['/about', 'About'], ['/how-it-works', 'How it works'], ['/pricing', 'Pricing'], ['/trust', 'Safety'], ['/whats-new', "What's new"], ['/status', 'Is Clipy up?'], ['/brand', 'Logo and colors'], ['/accessibility', 'Clipy for everyone'], ['/all-pages', 'All pages']]]
 ];
 
 export const SOCIAL = [['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X'], ['facebook', 'Facebook'], ['linkedin', 'LinkedIn']];
@@ -201,7 +212,7 @@ export function PublicLayout({ children }) {
           </div>
           <div className="ck-foot-end"><Brand />
             {SOCIAL.some(([k]) => site.social[k]) && <div className="ck-foot-social">{SOCIAL.filter(([k]) => site.social[k]).map(([k, label]) => <a key={k} href={site.social[k]} target="_blank" rel="noreferrer" aria-label={label}><img src={`/icons/social/${k}.svg`} alt="" /></a>)}</div>}
-            <nav className="ck-foot-legal" aria-label="More"><Link to="/help#ask">Contact</Link>{site.terms && <Link to="/terms">Terms</Link>}{site.privacy && <Link to="/privacy">Privacy</Link>}</nav><span>&copy; {new Date().getFullYear()} Clipy</span></div>
+            <nav className="ck-foot-legal" aria-label="More"><Link to="/contact">Contact</Link>{site.terms && <Link to="/terms">Terms</Link>}{site.privacy && <Link to="/privacy">Privacy</Link>}</nav><span>&copy; {new Date().getFullYear()} Clipy</span></div>
         </div>
         <div className="ck-word" aria-hidden="true" style={site.brand.length > 6 ? { fontSize: `${150 / site.brand.length}vw` } : undefined}>{site.brand.split('').map((c, i) => <span key={i} style={{ animationDelay: `${i * 0.18}s` }}>{c}</span>)}</div>
       </footer>

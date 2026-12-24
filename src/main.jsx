@@ -12,6 +12,7 @@ import './styles/clipy-site.css';
 import './styles/clipy-app.css';
 import './styles/clipy-pages.css';
 import './styles/clipy-admin.css';
+import './styles/clipy-docs.css';
 import './styles/clipy-dash.css';
 import { EDITING, loadSite, homeTitle, site } from './editable/site.js';
 
