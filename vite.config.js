@@ -36,7 +36,7 @@ export default defineConfig({
     watch: { ignored: ['**/_refs/**', '**/data/**', '**/dist/**'] },
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:4000',
+        target: `http://127.0.0.1:${process.env.PORT || 4000}`,
         changeOrigin: true
       }
     }

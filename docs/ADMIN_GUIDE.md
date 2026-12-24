@@ -114,7 +114,7 @@ Copy `.env.example` to `.env` on your computer, or `.env.production.example` to 
 
 | Name | Default | What it does |
 | --- | --- | --- |
-| `PORT` | `4000` | Port of the server. If you change it for development, change `vite.config.js` too |
+| `PORT` | `4000` | Port of the server. `npm run dev` takes the next free port when this one is in use |
 | `HOST` | `0.0.0.0` | `127.0.0.1` allows only this computer |
 | `DATA_DIR` | `./data` | The database file, uploads, clips and thumbnails |
 | `DATABASE_URL` | empty | Address of a Postgres database. Empty means the file in the data folder. See [choose a database](DEPLOYMENT.md#choose-a-database) |
