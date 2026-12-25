@@ -5,6 +5,7 @@ import express from 'express';
 import multer from 'multer';
 import { ZipArchive } from 'archiver';
 import {
+  ADMIN_CODE,
   CLIPS_DIR,
   CONFIG,
   DIST_DIR,
@@ -218,6 +219,8 @@ app.post('/api/auth/signup', limit('signup', 20, HOUR), async (req, res) => {
   if (!name) return res.status(400).json({ error: 'Name is required' });
   if (!email) return res.status(400).json({ error: 'Valid email is required' });
   if (password.length < 8) return res.status(400).json({ error: 'Use at least 8 characters for the password' });
+  // The first account becomes the admin, so it needs the code, but only after the basics are valid.
+  if (!someone && String(req.body?.adminCode || '').trim() !== ADMIN_CODE) return res.status(403).json({ error: 'The first account needs the admin code. It is in the admin-code.txt file where the server keeps its data.' });
 
   const userId = newId('usr');
   const now = Date.now();

@@ -1,6 +1,6 @@
 /* Settings and edits made in the admin panel. Loaded once before the app draws (see main.jsx), so any file can read them straight away. */
 export const site = {
-  brand: 'Clipy', logo: '', icon: '', tagline: '', description: '', social: {}, terms: false, privacy: false, mail: false, supportEmail: '', signups: true, feePercent: 0, minPayout: 10, minBudget: 1, homeShowcase: true,
+  brand: 'Clipy', logo: '', icon: '', tagline: '', description: '', social: {}, terms: false, privacy: false, mail: false, supportEmail: '', signups: true, firstRun: false, feePercent: 0, minPayout: 10, minBudget: 1, homeShowcase: true,
   banner: { on: false }, popup: { on: false }, edits: { text: {}, link: {}, media: {} }
 };
 /* True only inside the preview of the admin site editor. Saving still needs an admin account. */

@@ -28,6 +28,51 @@ On Mac or Linux, use `cp .env.example .env` for the third line. The rest is the 
 
 Now open **http://localhost:5173** in your browser.
 
+## Put it online (Cloudflare Pages and your own computer)
+
+You can keep the server on your own always on computer and let Cloudflare show the site to the world. Every push to GitHub then updates the public site by itself.
+
+How the parts fit together:
+
+- The pages and pictures are served by Cloudflare Pages, at your `clipyy.pages.dev` address.
+- The real work (accounts, money, videos) runs from this project on your computer.
+- A Cloudflare Tunnel gives your computer a safe public web address, with no router changes.
+- Cloudflare Pages passes every `/api` request on to your computer through that address.
+
+Set it up once:
+
+1. **Run the server on your computer.** Follow "Start it on your computer" above, then build and start it:
+
+   ```powershell
+   npm run build
+   npm start
+   ```
+
+   For a live site, set `COOKIE_SECURE=true` and `PUBLIC_URL` to your public address in `.env`. Payment keys, email and other connections are added later in the dashboard, not here.
+
+2. **Give your computer a public address with a Cloudflare Tunnel.** Install cloudflared, log in, then point a tunnel at the running server (port 4000 by default):
+
+   ```powershell
+   cloudflared tunnel --url http://localhost:4000
+   ```
+
+   For a fixed address that survives restarts, make a named tunnel with a DNS record in the Cloudflare dashboard. Note the address it gives you, for example `https://clipy-api.yourname.com`.
+
+3. **Connect GitHub to Cloudflare Pages.** In the Cloudflare dashboard, open Workers and Pages, create a Pages project and connect the `pyhart/clipy` repository. Build settings:
+
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+
+   Then under Settings, Variables and Secrets, add one variable:
+
+   - `BACKEND_URL` = the tunnel address from step 2, with no slash at the end
+
+   Deploy. From now on, every push to GitHub rebuilds the public site on its own.
+
+4. **Make the first (admin) account.** The first account on the site becomes the admin. So a stranger cannot take it, the sign up page asks for a code. Open the `admin-code.txt` file the server made in its data folder, copy the code, open your site, press **Start free**, paste the code and finish. That account is now the admin.
+
+**Moving later:** this project is not tied to Cloudflare. It runs anywhere that runs Node, such as a VPS, Oracle, Render or a cPanel host. It keeps data in one file by default, or in any Postgres through `DATABASE_URL`, and there is a `Dockerfile` for container hosts.
+
 ## Where is the admin panel?
 
 1. Open http://localhost:5173/signup

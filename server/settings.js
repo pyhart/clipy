@@ -117,9 +117,10 @@ export const site = express.Router();
 /* Public: what every page needs before it draws. Payment details are never in here. */
 site.get('/site', route(async (_req, res) => {
   const { payMethods, terms, privacy, ...s } = await getSettings();
+  const firstRun = !await db.prepare('SELECT 1 FROM users LIMIT 1').get();
   const edits = { text: {}, link: {}, media: {} };
   for (const e of await db.prepare('SELECT kind, key, value FROM site_edits').all()) edits[e.kind][e.key] = e.value;
-  res.set('Cache-Control', 'no-cache').json({ ...s, terms: Boolean(terms), privacy: Boolean(privacy), mail: mailReady(), signups: await signupsOpen(), edits });
+  res.set('Cache-Control', 'no-cache').json({ ...s, terms: Boolean(terms), privacy: Boolean(privacy), mail: mailReady(), signups: await signupsOpen(), firstRun, edits });
 }));
 site.get('/site/legal/:name', route(async (req, res) => {
   const body = ['terms', 'privacy'].includes(req.params.name) && (await getSettings())[req.params.name];

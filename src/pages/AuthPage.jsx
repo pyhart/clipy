@@ -82,6 +82,7 @@ export function AuthPage({ mode = 'login' }) {
   const [password, setPassword] = useState('');
   const [params] = useSearchParams();
   const [accountType, setAccountType] = useState(params.get('as') === 'creator' ? 'creator' : 'clipper');
+  const [adminCode, setAdminCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [needCode, setNeedCode] = useState(false);
@@ -94,7 +95,7 @@ export function AuthPage({ mode = 'login' }) {
     setBusy(true);
     try {
       if (isSignup) {
-        await signup(name, email, password, accountType);
+        await signup(name, email, password, accountType, adminCode);
         setStep(2);
       } else {
         const out = await login(email, password, needCode ? code : undefined);
@@ -148,15 +149,16 @@ export function AuthPage({ mode = 'login' }) {
           <div className="auth-card">
             {step === 1 ? (
               <form className="stack" style={{ gap: 16 }} onSubmit={onSubmit}>
-                {!site.signups && <div className="auth-error" role="status">New accounts are closed right now.</div>}
+                {!site.signups && !site.firstRun && <div className="auth-error" role="status">New accounts are closed right now.</div>}
                 {error && <div className="auth-error" role="alert">{error}</div>}
+                {site.firstRun && <div className="field"><label htmlFor="auth-code">Admin code</label><input id="auth-code" className="input" required value={adminCode} onChange={(e) => setAdminCode(e.target.value)} placeholder="From admin-code.txt on the server" /><span className="auth-legal">This is the first account, so it becomes the admin. Paste the code from the admin-code.txt file where the server keeps its data.</span></div>}
                 <fieldset className="auth-pick"><legend>I want to</legend>
                   {[['clipper', 'Earn by clipping', Scissors], ['creator', 'Get my videos clipped', Megaphone]].map(([id, label, Icon]) => <label key={id}><input type="radio" name="as" checked={accountType === id} onChange={() => setAccountType(id)} /><Icon size={20} />{label}</label>)}
                 </fieldset>
                 <div className="field"><label htmlFor="auth-name">Name</label><input id="auth-name" className="input" type="text" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} /></div>
                 <div className="field"><label htmlFor="auth-email">Email</label><input id="auth-email" className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
                 <div className="field"><label htmlFor="auth-password">Password</label><input id="auth-password" className="input" type="password" autoComplete="new-password" required minLength={8} placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-                <button className="btn btn-primary" type="submit" disabled={busy || !site.signups}>{busy ? 'Please wait...' : 'Create account'}</button>
+                <button className="btn btn-primary" type="submit" disabled={busy || (!site.signups && !site.firstRun)}>{busy ? 'Please wait...' : 'Create account'}</button>
                 <div className="auth-alt">{(site.terms || site.privacy) && <span className="auth-legal">By signing up you agree to our {site.terms && <Link to="/terms">terms</Link>}{site.terms && site.privacy && ' and '}{site.privacy && <Link to="/privacy">privacy rules</Link>}.</span>}Already have an account? <Link to="/login">Log in</Link></div>
               </form>
             ) : (

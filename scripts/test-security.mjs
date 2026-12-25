@@ -39,7 +39,7 @@ const mail = async (to, subject) => {
   }
   throw new Error(`No "${subject}" mail for ${to}`);
 };
-const env = { ...process.env, DATA_DIR: dir, DATABASE_URL: own.DATABASE_URL, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true', SMTP_HOST: '127.0.0.1', SMTP_PORT: '4096', SMTP_TLS: 'false', SMTP_USER: '', MAIL_FROM: 'hello@example.test', MAX_STORAGE_GB: '0.000001', PROXY_SECRET: 'between-us', PUBLIC_URL: 'https://clips.example.test' };
+const env = { ...process.env, DATA_DIR: dir, DATABASE_URL: own.DATABASE_URL, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true', ADMIN_SIGNUP_CODE: 'test-code', SMTP_HOST: '127.0.0.1', SMTP_PORT: '4096', SMTP_TLS: 'false', SMTP_USER: '', MAIL_FROM: 'hello@example.test', MAX_STORAGE_GB: '0.000001', PROXY_SECRET: 'between-us', PUBLIC_URL: 'https://clips.example.test' };
 let db;
 const server = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
 let errors = '';
@@ -51,7 +51,7 @@ const call = async (token, method, url, body, headers = {}) => {
 try {
   for (let i = 0; i < 50; i += 1) { try { await fetch(`${base}/health`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
   const pass = 'test-pass-1';
-  const join = (name) => call(null, 'POST', '/auth/signup', { name, email: `${name}@example.test`, password: pass, accountType: 'clipper' });
+  const join = (name) => call(null, 'POST', '/auth/signup', { name, email: `${name}@example.test`, password: pass, accountType: 'clipper', adminCode: 'test-code' });
   const login = (name, password, headers) => call(null, 'POST', '/auth/login', { email: `${name}@example.test`, password }, headers);
   assert.equal((await call(null, 'POST', '/auth/signup', { name: 'x', email: 'x@example.test', password: 'short' })).status, 400);
   assert.equal((await call(null, 'POST', '/auth/signup', { name: 'x', email: 'a@b.test,c@d.test', password: pass })).status, 400, 'one address only');

@@ -1,1 +1,3 @@
-/* /index.html 200
+# Cloudflare Pages. The /api function runs before this, and real files are served as they are.
+# Everything else loads the app, so page addresses like /app or /pricing work on a refresh.
+/*    /index.html   200

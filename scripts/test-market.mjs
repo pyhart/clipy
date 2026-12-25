@@ -27,7 +27,7 @@ const bank = http.createServer(async (req, res) => {
   if (req.url.endsWith('/capture')) orders[id].done = true;
   return say(req.url.includes('/captures/') ? orders.ORDER12345.capture : { purchase_units: [{ payments: { captures: [orders[id].capture] } }] });
 }).listen(4098, '127.0.0.1');
-const env = { ...process.env, PAYMENT_TEST_API: 'http://127.0.0.1:4098', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', PAYPAL_CLIENT_ID: 'x', PAYPAL_CLIENT_SECRET: 'x', RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'x', RAZORPAY_WEBHOOK_SECRET: 'rzpsec', DATA_DIR: dir, DATABASE_URL: own.DATABASE_URL, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true' };
+const env = { ...process.env, PAYMENT_TEST_API: 'http://127.0.0.1:4098', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', PAYPAL_CLIENT_ID: 'x', PAYPAL_CLIENT_SECRET: 'x', RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'x', RAZORPAY_WEBHOOK_SECRET: 'rzpsec', DATA_DIR: dir, DATABASE_URL: own.DATABASE_URL, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true', ADMIN_SIGNUP_CODE: 'test-code' };
 const server = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env, stdio: ['ignore', 'ignore', 'inherit'] });
 const call = async (token, method, url, body) => {
   const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) });
@@ -35,7 +35,7 @@ const call = async (token, method, url, body) => {
 };
 try {
   for (let i = 0; i < 50; i += 1) { try { await fetch(`${base}/health`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
-  const join = async (name, accountType) => (await call(null, 'POST', '/auth/signup', { name, email: `${name}@example.test`, password: 'test-pass', accountType })).token;
+  const join = async (name, accountType) => (await call(null, 'POST', '/auth/signup', { name, email: `${name}@example.test`, password: 'test-pass', accountType, adminCode: 'test-code' })).token;
   const admin = await join('boss', 'clipper');
   const me = async (t) => (await call(t, 'GET', '/auth/me')).user;
   assert.equal((await me(admin)).role, 'admin', 'the first account is the admin');

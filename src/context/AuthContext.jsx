@@ -40,10 +40,10 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  const signup = async (name, email, password, accountType) => {
+  const signup = async (name, email, password, accountType, adminCode) => {
     const data = await apiRequest('/api/auth/signup', {
       method: 'POST',
-      body: { name, email, password, accountType }
+      body: { name, email, password, accountType, adminCode }
     });
     setUser(data.user);
     setWorkspaces(data.workspaces || []);

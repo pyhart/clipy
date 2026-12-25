@@ -12,7 +12,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clipy-race-'));
 const own = await testDb(dir);
 const PORT = 4095;
 const base = `http://127.0.0.1:${PORT}/api`;
-const env = { ...process.env, DATA_DIR: dir, DATABASE_URL: own.DATABASE_URL, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true', SMTP_HOST: '', MAIL_FROM: '' };
+const env = { ...process.env, DATA_DIR: dir, DATABASE_URL: own.DATABASE_URL, PORT, HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true', ADMIN_SIGNUP_CODE: 'test-code', SMTP_HOST: '', MAIL_FROM: '' };
 const server = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
 let errors = '';
 server.stderr.on('data', (d) => { errors += d; });
@@ -24,7 +24,7 @@ const same = (n, fn) => Promise.all(Array.from({ length: n }, (_, i) => fn(i)));
 const good = (list) => list.filter((r) => r.status < 300);
 try {
   for (let i = 0; i < 100; i += 1) { try { await fetch(`${base}/health`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
-  const join = (name) => call(null, 'POST', '/auth/signup', { name, email: `${name}@example.test`, password: 'test-pass' });
+  const join = (name) => call(null, 'POST', '/auth/signup', { name, email: `${name}@example.test`, password: 'test-pass', adminCode: 'test-code' });
   const first = await same(6, (i) => join(`p${i}`));
   assert.equal(first.filter((r) => r.user?.role === 'admin').length, 1, 'only one first account becomes the admin');
   assert.deepEqual((await same(4, () => join('twin'))).map((r) => r.status).sort(), [201, 409, 409, 409]);

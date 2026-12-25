@@ -21,7 +21,7 @@ const bank = http.createServer(async (req, res) => {
   return say({});
 }).listen(4096, '127.0.0.1');
 
-const env = { ...process.env, PAYMENT_TEST_API: 'http://127.0.0.1:4096', DATA_DIR: dir, PORT: String(PORT), HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true' };
+const env = { ...process.env, PAYMENT_TEST_API: 'http://127.0.0.1:4096', DATA_DIR: dir, PORT: String(PORT), HOST: '127.0.0.1', SIGNUPS_ENABLED: 'true', ADMIN_SIGNUP_CODE: 'test-code' };
 delete env.DATABASE_URL;
 delete env.APP_SECRET;
 for (const k of Object.keys(env)) if (/^(STRIPE_|PAYPAL_|RAZORPAY_)/.test(k)) delete env[k];
@@ -41,7 +41,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
 
 try {
   for (let i = 0; i < 60; i += 1) { try { if ((await fetch(`${base}/health`)).ok) break; } catch { /* wait */ } await new Promise((r) => setTimeout(r, 200)); }
-  const join = async (name, accountType) => (await call(null, 'POST', '/auth/signup', { name, email: `${name}@example.test`, password: 'test-pass-1', accountType })).token;
+  const join = async (name, accountType) => (await call(null, 'POST', '/auth/signup', { name, email: `${name}@example.test`, password: 'test-pass-1', accountType, adminCode: 'test-code' })).token;
   const admin = await join('boss', 'creator');
   const creator = await join('maker', 'creator');
 

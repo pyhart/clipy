@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +37,18 @@ for (const dir of [DATA_DIR, UPLOADS_DIR, CLIPS_DIR, THUMBS_DIR, EXPORTS_DIR]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 }
+
+/* A code for making the very first account, which becomes the admin. It stops a stranger grabbing admin on a public site.
+   Set ADMIN_SIGNUP_CODE, or let one be made and saved in admin-code.txt next to the data. It is only used until the first account exists. */
+const ADMIN_CODE_FILE = path.join(DATA_DIR, 'admin-code.txt');
+export const ADMIN_CODE = (() => {
+  const fromEnv = (process.env.ADMIN_SIGNUP_CODE || '').trim();
+  if (fromEnv) return fromEnv;
+  try { const saved = fs.readFileSync(ADMIN_CODE_FILE, 'utf8').trim(); if (saved) return saved; } catch { /* make one below */ }
+  const code = crypto.randomBytes(9).toString('base64url');
+  try { fs.writeFileSync(ADMIN_CODE_FILE, code + '\n', { mode: 0o600 }); } catch { /* read-only disk: code still works this run */ }
+  return code;
+})();
 
 export const CONFIG = {
   port: Number(process.env.PORT || 4000),

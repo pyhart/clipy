@@ -1,11 +1,25 @@
-/* Cloudflare Pages only: forwards /api calls to the server in BACKEND_URL, so the login cookie stays on one domain. */
-export async function onRequest({ request, env }) {
-  if (!env.BACKEND_URL) return Response.json({ error: 'Set BACKEND_URL in the Pages project settings.' }, { status: 502 });
-  const { pathname, search } = new URL(request.url);
-  const forward = new Request(new URL(pathname + search, env.BACKEND_URL), request);
-  /* The server counts tries per visitor. It believes this address only together with the shared secret. */
-  forward.headers.set('X-Client-IP', request.headers.get('CF-Connecting-IP') || '');
-  if (env.PROXY_SECRET) forward.headers.set('X-Proxy-Secret', env.PROXY_SECRET);
-  else forward.headers.delete('X-Proxy-Secret');
-  return fetch(forward, { redirect: 'manual' });
+/* Cloudflare Pages function.
+   The site (its pages and pictures) is served by Cloudflare Pages.
+   Every /api/... request is passed on to the real server, which runs on your
+   own computer and is reached through a Cloudflare Tunnel.
+   Set BACKEND_URL in the Pages project settings to that tunnel address,
+   for example https://clipy-api.yourname.com (no slash at the end). */
+export async function onRequest(context) {
+  const { request, env } = context;
+  const base = (env.BACKEND_URL || '').replace(/\/+$/, '');
+  if (!base) return new Response('BACKEND_URL is not set in the Pages settings.', { status: 502 });
+
+  const url = new URL(request.url);
+  const target = base + url.pathname + url.search;
+
+  const headers = new Headers(request.headers);
+  headers.set('X-Forwarded-Host', url.host);
+  headers.set('X-Forwarded-Proto', 'https');
+
+  const init = { method: request.method, headers, redirect: 'manual' };
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    init.body = request.body;
+    init.duplex = 'half';
+  }
+  return fetch(target, init);
 }
