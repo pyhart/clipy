@@ -38,6 +38,9 @@ How the parts fit together:
 - The real work (accounts, money, videos) runs from this project on your computer.
 - A Cloudflare Tunnel gives your computer a safe public web address, with no router changes.
 - Cloudflare Pages passes every `/api` request on to your computer through that address.
+- Because a quick tunnel's address changes on each restart, the server reports its own address to a Cloudflare KV store, and the Pages worker (`public/_worker.js`) reads it. So the address updates itself and you never edit it again.
+
+The ready-made helper scripts for an always on Windows PC are in `deploy/pc` (`run.ps1` keeps the server and tunnel running, `tunnel.cjs` reports the address).
 
 Set it up once:
 
@@ -50,24 +53,21 @@ Set it up once:
 
    For a live site, set `COOKIE_SECURE=true` and `PUBLIC_URL` to your public address in `.env`. Payment keys, email and other connections are added later in the dashboard, not here.
 
-2. **Give your computer a public address with a Cloudflare Tunnel.** Install cloudflared, log in, then point a tunnel at the running server (port 4000 by default):
+2. **Give your computer a public address with a Cloudflare Tunnel.** Install cloudflared, then point a tunnel at the running server (port 4000 by default). A quick tunnel needs no login:
 
    ```powershell
    cloudflared tunnel --url http://localhost:4000
    ```
 
-   For a fixed address that survives restarts, make a named tunnel with a DNS record in the Cloudflare dashboard. Note the address it gives you, for example `https://clipy-api.yourname.com`.
+   For a fixed address that survives restarts, make a named tunnel with a DNS record in the Cloudflare dashboard.
 
-3. **Connect GitHub to Cloudflare Pages.** In the Cloudflare dashboard, open Workers and Pages, create a Pages project and connect the `pyhart/clipy` repository. Build settings:
+3. **Set up the Pages project.** Connect the `pyhart/clipy` repository to a Cloudflare Pages project (build command `npm run build`, output directory `dist`). Then, so the worker can store and read the server address:
 
-   - Build command: `npm run build`
-   - Build output directory: `dist`
+   - Add a **KV namespace** and bind it to the project with the name `SITE`.
+   - Add a **secret** named `SITE_KEY`, a long random text.
+   - In the server's `.env`, set `SITE_URL` to the Pages address and `SITE_KEY` to the same text. The server then reports its address on its own, every start.
 
-   Then under Settings, Variables and Secrets, add one variable:
-
-   - `BACKEND_URL` = the tunnel address from step 2, with no slash at the end
-
-   Deploy. From now on, every push to GitHub rebuilds the public site on its own.
+   Deploy. From now on, every push to GitHub rebuilds the public site on its own, and the server keeps the address current.
 
 4. **Make the first (admin) account.** The first account on the site becomes the admin. So a stranger cannot take it, the sign up page asks for a code. Open the `admin-code.txt` file the server made in its data folder, copy the code, open your site, press **Start free**, paste the code and finish. That account is now the admin.
 
