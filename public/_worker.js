@@ -64,6 +64,43 @@ export default {
     }
 
     // Everything else is the built site (static files, with the SPA fallback).
-    return env.ASSETS.fetch(req);
+    const res = await env.ASSETS.fetch(req);
+    const type = res.headers.get('content-type') || '';
+    // For the HTML page, put the name, icon and share picture from the settings into
+    // the head, so browser tabs and shared links (which do not run the app) show them.
+    if (req.method === 'GET' && type.includes('text/html')) {
+      let settings = null;
+      try {
+        const base = env.SITE ? await env.SITE.get(SLOT) : null;
+        if (base) {
+          const r = await fetch(base + '/api/site', { cf: { cacheTtl: 30 } });
+          if (r.ok) settings = await r.json();
+        }
+      } catch (e) {}
+      if (settings && settings.brand) {
+        const html = dressHead(await res.text(), url.origin, settings);
+        const headers = new Headers(res.headers);
+        headers.set('content-type', 'text/html; charset=utf-8');
+        return new Response(html, { status: res.status, headers });
+      }
+    }
+    return res;
   },
 };
+
+// Mirrors the server's dress(): name, description, icon and share picture into the head.
+function dressHead(html, base, s) {
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const brand = s.brand || 'Clipy';
+  const title = `${brand} | ${s.tagline || 'Get paid to clip videos'}`;
+  const about = s.description || 'Creators post campaigns. Clippers cut short clips, post them and get paid for the views.';
+  // Clipy's own share picture shows the name "Clipy", so a renamed site needs its own.
+  const picture = s.shareImage || (brand === 'Clipy' && !s.logo ? '/brand/share.png' : '');
+  const tags = [['og:title', title], ['og:description', about], ['og:type', 'website'],
+    ...(picture ? [['og:image', base + picture], ['twitter:card', 'summary_large_image']] : [])];
+  return html
+    .replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
+    .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${esc(about)}" />\n    ${tags.map(([k, v]) => `<meta property="${k}" content="${esc(v)}" />`).join('\n    ')}`)
+    .replace(/<link rel="icon"[^>]*>/, (m) => (s.icon || s.logo ? `<link rel="icon" href="${esc(s.icon || s.logo)}" />` : m))
+    .replace(/<link rel="apple-touch-icon"[^>]*>/, (m) => (s.icon || s.logo ? `<link rel="apple-touch-icon" href="${esc(s.icon || s.logo)}" />` : m));
+}
