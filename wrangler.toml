@@ -1,0 +1,10 @@
+# Cloudflare Pages project for the Clipy site.
+# The worker (public/_worker.js, built into dist/) proxies /api to the server and
+# reads the server's current address from the SITE KV store.
+name = "clipyy"
+pages_build_output_dir = "dist"
+compatibility_date = "2024-11-01"
+
+[[kv_namespaces]]
+binding = "SITE"
+id = "9fa3b9bdda4e49439be598b632307d46"
